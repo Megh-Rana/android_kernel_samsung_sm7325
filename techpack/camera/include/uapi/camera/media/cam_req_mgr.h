@@ -45,8 +45,12 @@
  */
 #define CAM_REQ_MGR_MAX_HANDLES           64
 
+#ifdef CONFIG_MACH_XIAOMI_TAOYAO
 // XIAOMI modify CAM_REQ_MGR_MAX_HANDLES_V2 from 128 to 256 for parallelVTCam need more session handles.
 #define CAM_REQ_MGR_MAX_HANDLES_V2        256
+#else
+#define CAM_REQ_MGR_MAX_HANDLES_V2        128
+#endif
 
 #define MAX_LINKS_PER_SESSION             2
 

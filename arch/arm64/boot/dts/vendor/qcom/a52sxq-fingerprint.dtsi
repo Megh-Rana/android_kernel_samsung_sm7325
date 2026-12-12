@@ -8,7 +8,7 @@
 		pinctrl-0 = <&et7xx_rst>;
 		gpio-controller;
 		#gpio-cells = <2>;
-		etspi-regulator = "VDD_BTP_3P3";
+		etspi-btp-supply = <&pm8350c_l3>;
 		etspi-sleepPin = <&tlmm 35 0>;
 		etspi-chipid = "ET713";
 		etspi-modelinfo = "A528";

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config REGULATOR_S2MPB03
+	tristate "Samsung S2MPB03 regulator"
+	depends on I2C && OF
+	help
+	  This driver controls the Samsung S2MPB03 camera PMIC, seven
+	  LDOs on an I2C bus, used for the camera sensor rails on
+	  Samsung SM7325 devices.

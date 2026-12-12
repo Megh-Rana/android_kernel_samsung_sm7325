@@ -1749,4 +1749,6 @@ config REGULATOR_STUB
 	  Consumers can use stub regulator device with proper constraint
 	  checking while the real regulator driver is being developed.
 
+source "drivers/regulator/s2mpb03/Kconfig"
+
 endif

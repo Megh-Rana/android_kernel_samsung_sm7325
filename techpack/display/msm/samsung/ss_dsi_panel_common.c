@@ -6517,13 +6517,6 @@ int ss_brightness_dcs(struct samsung_display_driver_data *vdd, int level, int ba
 		}
 	}
 
-#if IS_ENABLED(CONFIG_ARCH_LAHAINA)
-	/* On GSI build, module init could be called after on init. so set low level to avoid current onsumption */
-#if !IS_ENABLED(CONFIG_QGKI) && !IS_ENABLED(CONFIG_UML)
-	level = 83;
-#endif
-#endif
-
 	/* FC2 change: set panle mode in SurfaceFlinger initialization, instead of kenrel booting... */
 	if (!panel->cur_mode) {
 		LCD_ERR(vdd, "err: no panel mode yet...\n");

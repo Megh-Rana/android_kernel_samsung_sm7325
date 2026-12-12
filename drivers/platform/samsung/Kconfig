@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-only
+menu "Samsung board selection"
+
+config MACH_SAMSUNG
+	bool "Support for Samsung products"
+	depends on ARCH_QCOM
+	help
+	  This adds support for Samsung products.
+
+config MACH_SAMSUNG_SM7325
+	bool "Support for Samsung SM7325 (Yupik) platform devices."
+	depends on ARCH_YUPIK
+	select MACH_SAMSUNG
+	select DRV_SAMSUNG
+	select SEC_MPARAM
+	help
+	  This adds support for Samsung SM7325 (Yupik) platform devices
+	  (Galaxy A52s 5G, Galaxy M52 5G and Galaxy A73 5G).
+
+config MACH_SAMSUNG_A52SXQ
+	bool "Support for Samsung Galaxy A52s 5G (a52sxq) board"
+	depends on ARCH_YUPIK
+	select MACH_SAMSUNG_SM7325
+	help
+	  This adds support for Samsung Galaxy A52s 5G (SM-A528B, a52sxq)
+	  board.
+
+config DRV_SAMSUNG
+	bool "Samsung sec device class"
+	depends on MACH_SAMSUNG
+	help
+	  sec_class: the "sec" device class (/sys/class/sec) that Samsung
+	  drivers register their factory and HAL attributes under
+	  (/sys/class/sec/tsp, /sys/class/sec/fingerprint, ...), with
+	  sec_device_create(), sec_device_destroy() and
+	  sec_dev_get_by_name().
+
+config SEC_MPARAM
+	bool "Samsung bootloader parameters"
+	depends on MACH_SAMSUNG
+	help
+	  sec_mparam: the sec_mparam.* kernel command line parameters the
+	  Samsung bootloader passes (lpcharge for the power-off charging
+	  boot, fg_reset, factory_mode, pd_disable, charging_mode, ...),
+	  exported for the battery, USB Type-C and NFC drivers.
+
+endmenu

@@ -16,6 +16,9 @@ int32_t cam_eeprom_parse_read_memory_map(struct device_node *of_node,
  * This API handles the shutdown ioctl/close
  */
 void cam_eeprom_shutdown(struct cam_eeprom_ctrl_t *e_ctrl);
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+int32_t cam_eeprom_check_firmware_cal(uint32_t camera_cal_crc, ModuleInfo_t *mInfo);
+#endif
 
 #endif
 /* _CAM_EEPROM_CORE_H_ */

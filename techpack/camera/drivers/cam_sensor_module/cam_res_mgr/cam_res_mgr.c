@@ -763,7 +763,11 @@ static int cam_res_mgr_parse_dt_shared_gpio(
 
 	of_node = dev->of_node;
 	dt->num_shared_gpio = of_property_count_u32_elems(of_node,
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		"sharedgpios");
+#else
 		"gpios-shared");
+#endif
 
 	if (dt->num_shared_gpio <= 0) {
 		CAM_DBG(CAM_RES,
@@ -779,7 +783,11 @@ static int cam_res_mgr_parse_dt_shared_gpio(
 		return -EINVAL;
 	}
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	rc = of_property_read_u32_array(of_node, "sharedgpios",
+#else
 	rc = of_property_read_u32_array(of_node, "gpios-shared",
+#endif
 		dt->shared_gpio, dt->num_shared_gpio);
 	if (rc) {
 		CAM_ERR(CAM_RES, "Get shared gpio array failed.");
@@ -799,7 +807,11 @@ static int cam_res_mgr_parse_dt_shared_pinctrl_gpio(
 
 	of_node = dev->of_node;
 	dt->num_shared_pctrl_gpio = of_property_count_u32_elems(of_node,
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		"shared-pinctrlgpios");
+#else
 		"gpios-shared-pinctrl");
+#endif
 
 	if (dt->num_shared_pctrl_gpio <= 0) {
 		CAM_DBG(CAM_RES,
@@ -815,7 +827,11 @@ static int cam_res_mgr_parse_dt_shared_pinctrl_gpio(
 	}
 
 	pinctrl_name_nodes = of_property_count_strings(of_node,
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		"shared-pctrlgpio-names");
+#else
 		"shared-pctrl-gpio-names");
+#endif
 
 	if (pinctrl_name_nodes != dt->num_shared_pctrl_gpio) {
 		CAM_ERR(CAM_RES,
@@ -828,7 +844,11 @@ static int cam_res_mgr_parse_dt_shared_pinctrl_gpio(
 	CAM_INFO(CAM_RES,
 		"number of pctrl_gpio: %d", dt->num_shared_pctrl_gpio);
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	rc = of_property_read_u32_array(of_node, "shared-pinctrlgpios",
+#else
 	rc = of_property_read_u32_array(of_node, "gpios-shared-pinctrl",
+#endif
 		dt->shared_pctrl_gpio, dt->num_shared_pctrl_gpio);
 	if (rc) {
 		CAM_ERR(CAM_RES, "Get shared pinctrl gpio array failed.");
@@ -837,9 +857,15 @@ static int cam_res_mgr_parse_dt_shared_pinctrl_gpio(
 
 	for (i = 0; i < pinctrl_name_nodes; i++) {
 		rc = of_property_read_string_index(of_node,
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+			"shared-pctrlgpio-names",
+			i, &(dt->pctrl_name[i]));
+		CAM_INFO(CAM_RES, "shared-pctrlgpio-names[%d] = %s",
+#else
 			"shared-pctrl-gpio-names",
 			i, &(dt->pctrl_name[i]));
 		CAM_INFO(CAM_RES, "shared-pctrl-gpio-names[%d] = %s",
+#endif
 			i, dt->pctrl_name[i]);
 		if (rc) {
 			CAM_ERR(CAM_RES,

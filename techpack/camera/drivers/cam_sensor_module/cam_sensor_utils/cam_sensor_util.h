@@ -31,6 +31,26 @@
  */
 #define QTIMER_MUL_FACTOR   10000
 #define QTIMER_DIV_FACTOR   192
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+
+#define HI847_SENSOR_ID   0x00
+#define SENSOR_ID_HI1336 0x0000
+
+#define SENSOR_ID_S5KGW1 0xf971
+#define SENSOR_ID_S5KGD2 0x0842
+
+static struct cam_sensor_i2c_reg_array gw1p_seamless_off[] = {
+	{0x6028, 0x2000, 0x00, 0x00},
+	{0x602A, 0x133C, 0x00, 0x00},
+	{0x6F12, 0x0000, 0x00, 0x00},
+	{0x6F12, 0x0000, 0x00, 0x00},
+	{0x0B30, 0x01FF, 0x00, 0x00},
+};
+
+
+#define SENSOR_ID_GC5035 0x3540
+
+#endif
 
 int cam_get_dt_power_setting_data(struct device_node *of_node,
 	struct cam_hw_soc_info *soc_info,
@@ -84,4 +104,5 @@ int cam_sensor_bob_pwm_mode_switch(struct cam_hw_soc_info *soc_info,
 	int bob_reg_idx, bool flag);
 
 bool cam_sensor_util_check_gpio_is_shared(struct cam_hw_soc_info *soc_info);
+
 #endif /* _CAM_SENSOR_UTIL_H_ */

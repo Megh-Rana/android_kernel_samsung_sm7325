@@ -41,6 +41,9 @@
 #define CCI_MAX_DELAY 1000000
 
 #define CCI_TIMEOUT msecs_to_jiffies(1500)
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+#define CCI_TIMEOUT_100ms msecs_to_jiffies(100)
+#endif
 #define NUM_QUEUES 2
 
 #define NUM_MASTERS 2
@@ -66,7 +69,9 @@
 #define CAM_CCI_TIMEOUT_DUMP_EN   BIT(2)
 
 #define CCI_VERSION_1_2_9 0x10020009
+#if !IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
 #define REPORT_IDSIZE 16
+#endif
 enum cci_i2c_sync {
 	MSM_SYNC_DISABLE,
 	MSM_SYNC_ENABLE,

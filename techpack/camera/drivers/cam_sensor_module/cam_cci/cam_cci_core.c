@@ -116,10 +116,12 @@ static int32_t cam_cci_validate_queue(struct cci_device *cci_dev,
 			base + CCI_I2C_M0_Q0_LOAD_DATA_ADDR +
 			reg_offset);
 		read_val++;
+#if !IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
 		cci_dev->cci_i2c_queue_info[master][queue].report_id++;
 		if (cci_dev->cci_i2c_queue_info[master][queue].report_id == REPORT_IDSIZE)
 			cci_dev->cci_i2c_queue_info[master][queue].report_id = 0;
 
+#endif
 		CAM_DBG(CAM_CCI,
 			"CCI_I2C_M0_Q0_EXEC_WORD_CNT_ADDR %d, queue: %d",
 			read_val, queue);
@@ -203,6 +205,34 @@ static int32_t cam_cci_lock_queue(struct cci_device *cci_dev,
 	return cam_cci_write_i2c_queue(cci_dev, val, master, queue);
 }
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+void cam_cci_debug_dump_registers(struct cci_device *cci_dev,
+	enum cci_i2c_master_t master, enum cci_i2c_queue_t queue)
+{
+	uint32_t read_val = 0;
+	uint32_t i = 0;
+	uint32_t reg_offset = 0;
+	void __iomem *base = cci_dev->soc_info.reg_map[0].mem_base;
+
+	CAM_INFO(CAM_CCI, "Debug dump CCI%d M%dQ%d",
+		cci_dev->soc_info.index,
+		master, queue);
+
+	/* Dump 0x114 (M0_STATUS) */
+	reg_offset = CCI_I2C_M0_STATUS_ADDR + master*0x100;
+	read_val = cam_io_r_mb(base + reg_offset);
+	CAM_INFO(CAM_CCI, "offset = 0x%X value = 0x%X",
+		reg_offset, read_val);
+
+	for (i = 0; i < DEBUG_MASTER_QUEUE_REG_COUNT; i++) {
+		reg_offset = DEBUG_MASTER_QUEUE_REG_START +  master*0x200 +
+			queue*0x100 + i * 4;
+		read_val = cam_io_r_mb(base + reg_offset);
+		CAM_INFO(CAM_CCI, "offset = 0x%X value = 0x%X",
+			reg_offset, read_val);
+	}
+}
+#endif
 
 void cam_cci_dump_registers(struct cci_device *cci_dev,
 	enum cci_i2c_master_t master, enum cci_i2c_queue_t queue)
@@ -213,7 +243,11 @@ void cam_cci_dump_registers(struct cci_device *cci_dev,
 	uint32_t reg_offset = 0;
 	void __iomem *base = cci_dev->soc_info.reg_map[0].mem_base;
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	dump_en = cci_dev->dump_en | CAM_CCI_TIMEOUT_DUMP_EN | CAM_CCI_NACK_DUMP_EN;
+#else
 	dump_en = cci_dev->dump_en;
+#endif
 	if (!(dump_en & CAM_CCI_NACK_DUMP_EN) &&
 		!(dump_en & CAM_CCI_TIMEOUT_DUMP_EN)) {
 		CAM_DBG(CAM_CCI,
@@ -273,6 +307,9 @@ static uint32_t cam_cci_wait(struct cci_device *cci_dev,
 	enum cci_i2c_queue_t queue)
 {
 	int32_t rc = 0;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	int i = 0;
+#endif
 
 	if (!cci_dev) {
 		CAM_ERR(CAM_CCI, "cci_dev pointer is NULL");
@@ -288,6 +325,20 @@ static uint32_t cam_cci_wait(struct cci_device *cci_dev,
 			"wait timeout for cci:%d, Maser:%d, Queue:%d, rc=%d",
 			cci_dev->soc_info.index, master, queue, rc);
 		rc = -ETIMEDOUT;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		for (i = 0; i < 4; i++) {
+			if (!wait_for_completion_timeout(
+				&cci_dev->cci_master_info[master].report_q[queue],
+				CCI_TIMEOUT_100ms)) {
+				cam_cci_debug_dump_registers(cci_dev, master, queue);
+
+				CAM_INFO(CAM_CCI,
+					"wait 100ms timeout for cci:%d, Maser:%d, Queue:%d, rc=%d, i=%d",
+					cci_dev->soc_info.index, master, queue, rc, i);
+			}
+		}
+
+#endif
 		cam_cci_flush_queue(cci_dev, master);
 		return rc;
 	}
@@ -325,10 +376,12 @@ static void cam_cci_load_report_cmd(struct cci_device *cci_dev,
 		base + CCI_I2C_M0_Q0_LOAD_DATA_ADDR +
 		reg_offset);
 	read_val++;
+#if !IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
 
 	cci_dev->cci_i2c_queue_info[master][queue].report_id++;
 	if (cci_dev->cci_i2c_queue_info[master][queue].report_id == REPORT_IDSIZE)
 		cci_dev->cci_i2c_queue_info[master][queue].report_id = 0;
+#endif
 
 	CAM_DBG(CAM_CCI, "CCI_I2C_M0_Q0_EXEC_WORD_CNT_ADDR %d", read_val);
 	cam_io_w_mb(read_val, base +
@@ -1893,7 +1946,11 @@ int32_t cam_cci_core_cfg(struct v4l2_subdev *sd,
 		return -EINVAL;
 	}
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	if ((cci_dev->cci_master_info[master].status < 0) && (cci_ctrl->cmd != MSM_CCI_RELEASE)) {
+#else
 	if (cci_dev->cci_master_info[master].status < 0) {
+#endif
 		CAM_WARN(CAM_CCI, "CCI hardware is resetting");
 		return -EAGAIN;
 	}

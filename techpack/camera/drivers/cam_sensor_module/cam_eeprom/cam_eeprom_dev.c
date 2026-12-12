@@ -85,12 +85,22 @@ int32_t cam_eeprom_update_i2c_info(struct cam_eeprom_ctrl_t *e_ctrl,
 			return -EINVAL;
 		}
 		cci_client->cci_i2c_master = e_ctrl->cci_i2c_master;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		if (i2c_info->slave_addr > 0)
+			cci_client->sid = (i2c_info->slave_addr) >> 1;
+#else
 		cci_client->sid = (i2c_info->slave_addr) >> 1;
+#endif
 		cci_client->retries = 3;
 		cci_client->id_map = 0;
 		cci_client->i2c_freq_mode = i2c_info->i2c_freq_mode;
 	} else if (e_ctrl->io_master_info.master_type == I2C_MASTER) {
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		if (i2c_info->slave_addr > 0)
+			e_ctrl->io_master_info.client->addr = i2c_info->slave_addr;
+#else
 		e_ctrl->io_master_info.client->addr = i2c_info->slave_addr;
+#endif
 		CAM_DBG(CAM_EEPROM, "Slave addr: 0x%x", i2c_info->slave_addr);
 	} else if (e_ctrl->io_master_info.master_type == SPI_MASTER) {
 		CAM_ERR(CAM_EEPROM, "Slave addr: 0x%x Freq Mode: %d",
@@ -173,7 +183,11 @@ static int cam_eeprom_init_subdev(struct cam_eeprom_ctrl_t *e_ctrl)
 	e_ctrl->v4l2_dev_str.close_seq_prior = CAM_SD_CLOSE_MEDIUM_PRIORITY;
 
 	rc = cam_register_subdev(&(e_ctrl->v4l2_dev_str));
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	if ((rc < 0) && (rc != -EPROBE_DEFER))
+#else
 	if (rc)
+#endif
 		CAM_ERR(CAM_SENSOR, "Fail with cam_register_subdev");
 
 	return rc;

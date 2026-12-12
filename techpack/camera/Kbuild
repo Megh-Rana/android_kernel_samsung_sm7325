@@ -78,6 +78,10 @@ camera-y := drivers/cam_req_mgr/cam_req_mgr_core.o drivers/cam_req_mgr/cam_req_m
 	drivers/cam_sensor_module/cam_sensor_utils/cam_sensor_util.o drivers/cam_sensor_module/cam_res_mgr/cam_res_mgr.o \
 	drivers/cam_sensor_module/cam_flash/cam_flash_dev.o drivers/cam_sensor_module/cam_flash/cam_flash_core.o \
 	drivers/cam_sensor_module/cam_flash/cam_flash_soc.o drivers/camera_main.o
+camera-$(CONFIG_SPECTRA_CAMERA_SAMSUNG) += drivers/cam_sensor_module/cam_sensor_utils/cam_sysfs_init.o
+camera-$(CONFIG_CAMERA_FRAME_CNT_DBG) += drivers/cam_sensor_module/cam_sensor/cam_sensor_thread.o
+camera-$(CONFIG_SAMSUNG_OIS_MCU_STM32) += drivers/cam_sensor_module/cam_ois/cam_ois_mcu_stm32g.o \
+	drivers/cam_sensor_module/cam_ois/cam_ois_thread.o
 
 ifeq ($(CONFIG_MACH_XIAOMI_TAOYAO),y)
 ccflags-y += -DCONFIG_CAM_SENSOR_XIAOMI_QUIRKS=1

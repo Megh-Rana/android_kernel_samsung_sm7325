@@ -1292,8 +1292,18 @@ bool cam_sensor_util_check_gpio_is_shared(
 	rc = cam_res_mgr_util_check_if_gpio_is_shared(
 		gpio_tbl, size);
 	if (!rc) {
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		/*
+		 * After GPIO request fails, contine to
+		 * apply new gpios, outout a error message
+		 * for driver bringup debug
+		 */
+		CAM_DBG(CAM_SENSOR,
+			"dev: %s dont have shared resources",
+#else
 		CAM_DBG(CAM_SENSOR,
 			"dev: %s don't have shared gpio resources",
+#endif
 			soc_info->dev_name);
 		return false;
 	}
@@ -1608,6 +1618,26 @@ int cam_get_dt_power_setting_data(struct device_node *of_node,
 			ps[i].seq_type = SENSOR_VANA;
 		} else if (!strcmp(seq_name, "cam_vana1")) {
 			ps[i].seq_type = SENSOR_VANA1;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		} else if (!strcmp(seq_name, "cam_vaf")) {
+			ps[i].seq_type = SENSOR_VAF;
+		} else if (!strcmp(seq_name, "cam_vdig")) {
+			ps[i].seq_type = SENSOR_VDIG;
+		} else if (!strcmp(seq_name, "cam_v_custom1")) {
+			ps[i].seq_type = SENSOR_CUSTOM_REG1;
+		} else if (!strcmp(seq_name, "cam_v_custom2")) {
+			ps[i].seq_type = SENSOR_CUSTOM_REG2;
+		} else if (!strcmp(seq_name, "cam_gpio_custom1")) {
+			ps[i].seq_type = SENSOR_CUSTOM_GPIO1;
+		} else if (!strcmp(seq_name, "cam_gpio_custom2")) {
+			ps[i].seq_type = SENSOR_CUSTOM_GPIO2;
+		} else if (!strcmp(seq_name, "cam_gpio_custom3")) {
+			ps[i].seq_type = SENSOR_CUSTOM_GPIO3;
+		} else if (!strcmp(seq_name, "cam_gpio_custom4")) {
+			ps[i].seq_type = SENSOR_CUSTOM_GPIO4;
+		} else if (!strcmp(seq_name, "cam_reset")) {
+			ps[i].seq_type = SENSOR_RESET;
+#endif
 		} else if (!strcmp(seq_name, "cam_clk")) {
 			ps[i].seq_type = SENSOR_MCLK;
 		} else {
@@ -1666,6 +1696,9 @@ int cam_get_dt_power_setting_data(struct device_node *of_node,
 
 	for (c = 0; c < count; c++) {
 		power_info->power_down_setting[c] = ps[end];
+#if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
+		power_info->power_down_setting[c].config_val = 0;
+#endif
 		end--;
 	}
 	return rc;
@@ -1902,6 +1935,50 @@ int cam_sensor_util_init_gpio_pin_tbl(
 		rc = 0;
 	}
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	rc = of_property_read_u32(of_node, "gpio-custom3", &val);
+	if (rc != -EINVAL) {
+		if (rc < 0) {
+			CAM_ERR(CAM_SENSOR,
+				"read gpio-custom3 failed rc %d", rc);
+			goto free_gpio_info;
+		} else if (val >= gpio_array_size) {
+			CAM_ERR(CAM_SENSOR, "gpio-custom3 invalid %d", val);
+			rc = -EINVAL;
+			goto free_gpio_info;
+		}
+		gpio_num_info->gpio_num[SENSOR_CUSTOM_GPIO3] =
+			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->valid[SENSOR_CUSTOM_GPIO3] = 1;
+
+		CAM_DBG(CAM_SENSOR, "gpio-custom3 %d",
+			gpio_num_info->gpio_num[SENSOR_CUSTOM_GPIO3]);
+	} else {
+		rc = 0;
+	}
+
+    rc = of_property_read_u32(of_node, "gpio-custom4", &val);
+	if (rc != -EINVAL) {
+		if (rc < 0) {
+			CAM_ERR(CAM_SENSOR,
+				"read gpio-custom4 failed rc %d", rc);
+			goto free_gpio_info;
+		} else if (val >= gpio_array_size) {
+			CAM_ERR(CAM_SENSOR, "gpio-custom4 invalid %d", val);
+			rc = -EINVAL;
+			goto free_gpio_info;
+		}
+		gpio_num_info->gpio_num[SENSOR_CUSTOM_GPIO4] =
+			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->valid[SENSOR_CUSTOM_GPIO4] = 1;
+
+		CAM_DBG(CAM_SENSOR, "gpio-custom4 %d",
+			gpio_num_info->gpio_num[SENSOR_CUSTOM_GPIO4]);
+	} else {
+		rc = 0;
+	}
+
+#endif
 	return rc;
 
 free_gpio_info:
@@ -2086,6 +2163,8 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 			return -EINVAL;
 		}
 
+
+
 		CAM_DBG(CAM_SENSOR, "seq_type %d", power_setting->seq_type);
 
 		switch (power_setting->seq_type) {
@@ -2159,6 +2238,10 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 		case SENSOR_STANDBY:
 		case SENSOR_CUSTOM_GPIO1:
 		case SENSOR_CUSTOM_GPIO2:
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		case SENSOR_CUSTOM_GPIO3:
+		case SENSOR_CUSTOM_GPIO4:
+#endif
 			if (no_gpio) {
 				CAM_ERR(CAM_SENSOR, "request gpio failed");
 				goto power_up_failed;
@@ -2189,6 +2272,8 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 		case SENSOR_VAF_PWDM:
 		case SENSOR_CUSTOM_REG1:
 		case SENSOR_CUSTOM_REG2:
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+#ifdef NEVER
 			if (power_setting->seq_val == INVALID_VREG)
 				break;
 
@@ -2198,6 +2283,18 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 					CAM_VREG_MAX);
 				goto power_up_failed;
 			}
+#endif
+#else
+			if (power_setting->seq_val == INVALID_VREG)
+				break;
+
+			if (power_setting->seq_val >= CAM_VREG_MAX) {
+				CAM_ERR(CAM_SENSOR, "vreg index %d >= max %d",
+					power_setting->seq_val,
+					CAM_VREG_MAX);
+				goto power_up_failed;
+			}
+#endif
 			if (power_setting->seq_val < num_vreg) {
 				CAM_DBG(CAM_SENSOR, "Enable Regulator");
 				vreg_idx = power_setting->seq_val;
@@ -2280,6 +2377,10 @@ power_up_failed:
 		case SENSOR_STANDBY:
 		case SENSOR_CUSTOM_GPIO1:
 		case SENSOR_CUSTOM_GPIO2:
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		case SENSOR_CUSTOM_GPIO3:
+		case SENSOR_CUSTOM_GPIO4:
+#endif
 			if (!gpio_num_info)
 				continue;
 			if (!gpio_num_info->valid
@@ -2438,6 +2539,16 @@ int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 		case SENSOR_STANDBY:
 		case SENSOR_CUSTOM_GPIO1:
 		case SENSOR_CUSTOM_GPIO2:
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		case SENSOR_CUSTOM_GPIO3:
+		case SENSOR_CUSTOM_GPIO4:
+			if (!gpio_num_info->valid[pd->seq_type])
+				continue;
+
+			if (pd->seq_type == SENSOR_RESET) {
+				msleep(1);
+			}
+#else
 
 			if (!gpio_num_info) {
 				CAM_ERR(CAM_SENSOR, "failed: No gpio");
@@ -2445,6 +2556,7 @@ int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 			}
 			if (!gpio_num_info->valid[pd->seq_type])
 				continue;
+#endif
 
 			cam_res_mgr_gpio_set_value(
 				gpio_num_info->gpio_num
@@ -2460,9 +2572,18 @@ int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 		case SENSOR_VAF_PWDM:
 		case SENSOR_CUSTOM_REG1:
 		case SENSOR_CUSTOM_REG2:
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+#ifdef NEVER
+				if (pd->seq_val == INVALID_VREG) {
+				CAM_INFO(CAM_SENSOR, "Camera power pd->seq_val = %d", pd->seq_val);
+				break;
+				}
+#endif
+#else
 			if (pd->seq_val == INVALID_VREG)
 				break;
 
+#endif
 			ps = msm_camera_get_power_settings(
 				ctrl, pd->seq_type,
 				pd->seq_val);

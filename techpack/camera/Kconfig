@@ -4,8 +4,69 @@ config SPECTRA_CAMERA
 	depends on m && MEDIA_CONTROLLER && VIDEO_V4L2_SUBDEV_API && INTERCONNECT_QCOM
 	depends on QCOM_SCM && QCOM_SOCINFO && QCOM_IOMMU_UTIL && ION_MSM_HEAPS
 	depends on LEDS_QTI_FLASH || !LEDS_QTI_FLASH
+	depends on LEDS_SM5714 || !LEDS_SM5714
 	help
 	  camera.ko: the camera request manager, sync, memory manager, CPAS,
 	  CDM, ISP, ICP, JPEG, LRME and the sensor modules (CCI, CSIPHY,
 	  sensor, actuator, EEPROM, OIS, flash), built with Qualcomm's
 	  config/yupikcameraconf.h.
+
+config SPECTRA_CAMERA_SAMSUNG
+	bool "Samsung camera sensor module extensions"
+	depends on SPECTRA_CAMERA && MACH_SAMSUNG_SM7325
+	help
+	  Samsung's changes to the Spectra sensor modules for the Galaxy
+	  SM7325 phones: the Samsung camera UAPI layout used by the stock
+	  camera HAL, EEPROM/OTP calibration parsing, /sys/class/camera,
+	  module identification and the sensor, actuator and OIS hooks.
+
+if SPECTRA_CAMERA_SAMSUNG
+
+config CAMERA_SYSFS_V2
+	bool "Samsung camera sysfs v2 attributes"
+	default y
+
+config SAMSUNG_REAR_DUAL
+	bool "Rear dual camera"
+
+config SAMSUNG_REAR_TRIPLE
+	bool "Rear triple camera"
+
+config SAMSUNG_REAR_QUADRA
+	bool "Rear quadra camera"
+
+config SAMSUNG_FRONT_EEPROM
+	bool "Front camera EEPROM"
+
+config SAMSUNG_SUPPORT_MULTI_MODULE
+	bool "Multiple camera module vendors"
+
+config SAMSUNG_CAMERA_OTP
+	bool "Sensor OTP calibration readout"
+
+config GC5035_MACRO_OTP_DD_AUTOLOAD
+	bool "GC5035 macro sensor OTP DD autoload"
+
+config SAMSUNG_OIS_MCU_STM32
+	bool "STM32G OIS MCU"
+	help
+	  The STM32G microcontroller driving optical image stabilisation,
+	  with firmware update, calibration and gyro handling.
+
+config SAMSUNG_OIS_Z_AXIS_CAL
+	bool "OIS gyro Z axis calibration"
+	depends on SAMSUNG_OIS_MCU_STM32
+
+config USE_CAMERA_HW_BIG_DATA
+	bool "Camera hardware error statistics"
+
+config CAMERA_SSM_I2C_ENV
+	bool "Super slow motion I2C environment"
+
+config CAMERA_FRAME_CNT_DBG
+	bool "Sensor frame counter debug thread"
+
+config CAMERA_FRAME_CNT_CHECK
+	bool "Sensor frame counter check"
+
+endif

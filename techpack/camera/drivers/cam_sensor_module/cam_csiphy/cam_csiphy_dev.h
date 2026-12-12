@@ -231,6 +231,9 @@ struct cam_csiphy_param {
 	uint16_t                   mipi_flags;
 	uint64_t                   csiphy_cpas_cp_reg_mask;
 	struct csiphy_hdl_tbl      hdl_data;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	uint16_t                   shooting_mode;
+#endif
 };
 
 /**

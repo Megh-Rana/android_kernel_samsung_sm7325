@@ -13,6 +13,278 @@
 #include "cam_common_util.h"
 #include "cam_packet_util.h"
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+
+#if defined(CONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD)
+#include "gc5035_macro_otp.h"
+#endif
+
+
+#if defined(CONFIG_CAMERA_FRAME_CNT_DBG)
+static int frame_cnt_dbg;
+module_param(frame_cnt_dbg, int, 0644);
+
+#include "cam_sensor_thread.h"
+#include <linux/slab.h>
+#endif
+
+#if defined(CONFIG_CAMERA_SSM_I2C_ENV)
+struct cam_sensor_ctrl_t *g_s_ctrl_ssm;
+#endif
+
+
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+uint32_t sec_sensor_position;
+uint32_t sec_sensor_clk_size;
+
+static struct cam_hw_param_collector cam_hwparam_collector;
+#endif
+
+
+#if defined(CONFIG_CAMERA_FRAME_CNT_CHECK)
+int cam_sensor_read_frame_count(
+	struct cam_sensor_ctrl_t *s_ctrl,
+	uint32_t* frame_cnt)
+{
+	int rc = 0;
+	uint32_t FRAME_COUNT_REG_ADDR = 0x0005;
+	if (s_ctrl->sensordata->slave_info.sensor_id == HI847_SENSOR_ID)
+		FRAME_COUNT_REG_ADDR = 0x0732;
+	else if (s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_GC5035)
+		FRAME_COUNT_REG_ADDR = 0x3E;
+
+    CAM_DBG(CAM_SENSOR, "[CNT_DBG] FRAME_COUNT_REG_ADDR = 0x%x",FRAME_COUNT_REG_ADDR);
+
+	if(s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_GC5035){
+		rc = camera_io_dev_read(&s_ctrl->io_master_info, FRAME_COUNT_REG_ADDR,
+			frame_cnt, CAMERA_SENSOR_I2C_TYPE_BYTE, CAMERA_SENSOR_I2C_TYPE_BYTE);
+	}
+	else{
+		rc = camera_io_dev_read(&s_ctrl->io_master_info, FRAME_COUNT_REG_ADDR,
+			frame_cnt, CAMERA_SENSOR_I2C_TYPE_WORD, CAMERA_SENSOR_I2C_TYPE_BYTE);
+	}
+	if (rc < 0)
+		CAM_ERR(CAM_SENSOR, "[CNT_DBG] Failed to read frame_cnt");
+
+	return rc;
+}
+
+int cam_sensor_wait_stream_on(
+	struct cam_sensor_ctrl_t *s_ctrl,
+	int retry_cnt)
+{
+	int rc = 0;
+	uint32_t frame_cnt = 0;
+
+    CAM_ERR(CAM_SENSOR, "cam_sensor_wait_stream_on");
+
+	do {
+		rc = cam_sensor_read_frame_count(s_ctrl, &frame_cnt);
+		if (rc < 0)
+			break;
+
+		if (frame_cnt != 0xFF && frame_cnt > 0){
+			usleep_range(4000, 5000);
+
+			CAM_INFO(CAM_SENSOR, "[CNT_DBG] 0x%x : Last frame_cnt 0x%x",
+				s_ctrl->sensordata->slave_info.sensor_id, frame_cnt);
+			return 0;
+		}
+		CAM_INFO(CAM_SENSOR, "[CNT_DBG] retry cnt : %d, Stream on, frame_cnt : 0x%x", retry_cnt, frame_cnt);
+		retry_cnt--;
+		usleep_range(5000, 6000);
+	} while ((frame_cnt < 0x01 || frame_cnt == 0xFF) && (retry_cnt > 0));
+
+	CAM_INFO(CAM_SENSOR, "[CNT_DBG] wait fail rc %d retry cnt : %d, frame_cnt : 0x%x", rc, retry_cnt, frame_cnt);
+
+	CAM_DBG(CAM_SENSOR, "X");
+
+	return -1;
+}
+
+int cam_sensor_wait_stream_off(
+	struct cam_sensor_ctrl_t *s_ctrl)
+{
+	int rc = 0;
+	uint32_t frame_cnt = 0;
+	int retry_cnt = 30;
+
+    CAM_ERR(CAM_SENSOR, "cam_sensor_wait_stream_off");
+
+	usleep_range(2000, 3000);
+	do {
+		rc = cam_sensor_read_frame_count(s_ctrl, &frame_cnt);
+		if (rc < 0)
+			break;
+
+		if (frame_cnt == 0xFF || (s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_GC5035 && frame_cnt == 0x0)) {
+            CAM_INFO(CAM_SENSOR, "[CNT_DBG] sensor 0x%x : Stream off, Last frame_cnt 0x%x",
+                s_ctrl->sensordata->slave_info.sensor_id, frame_cnt);
+            return 0;
+        }
+
+		CAM_INFO(CAM_SENSOR, "[CNT_DBG] retry cnt : %d, Stream off, frame_cnt : 0x%x", retry_cnt, frame_cnt);
+		retry_cnt--;
+		usleep_range(5000, 6000);
+	} while ((frame_cnt != 0xFF) && (retry_cnt > 0));
+
+	CAM_INFO(CAM_SENSOR, "[CNT_DBG] wait fail rc %d retry cnt : %d, frame_cnt : 0x%x", rc, retry_cnt, frame_cnt);
+
+	CAM_DBG(CAM_SENSOR, "X");
+	return -1;
+}
+#endif
+
+
+#if defined(CONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD)
+int cam_sensor_apply_gc5035_wait_settings(
+	struct cam_sensor_ctrl_t *s_ctrl, bool type)
+{
+	int rc = 0;
+
+	struct cam_sensor_i2c_reg_array i2c_wait_on_reg_array[] = {
+		{0xFE, 0x00, 0, 0},  // Page Register
+		{0x3E, 0x91, 0, 0},
+	};
+
+	struct cam_sensor_i2c_reg_array i2c_wait_off_reg_array[] = {
+		{0xFE, 0x00, 0, 0},  // Page Register
+		{0x3E, 0x00, 0, 0},
+	};
+
+	struct cam_sensor_i2c_reg_setting reg_waiton;
+	struct cam_sensor_i2c_reg_setting reg_waitoff;
+	int size = ARRAY_SIZE(i2c_wait_on_reg_array);
+
+	if (s_ctrl->sensordata->slave_info.sensor_id != SENSOR_ID_GC5035)
+	{
+		return rc;
+	}
+
+	CAM_DBG(CAM_SENSOR, "[GC5035_DBG] write wait register settings START");
+
+	if(type == 1)
+	{
+		CAM_DBG(CAM_SENSOR, "[GC5035_DBG] Write wait_on setting");
+		reg_waiton.reg_setting = kmalloc(sizeof(struct cam_sensor_i2c_reg_array) * size, GFP_KERNEL);
+		if (reg_waiton.reg_setting != NULL) {
+			reg_waiton.size = size;
+			reg_waiton.addr_type = CAMERA_SENSOR_I2C_TYPE_BYTE;
+			reg_waiton.data_type = CAMERA_SENSOR_I2C_TYPE_BYTE;
+			reg_waiton.delay = 0;
+			memcpy(reg_waiton.reg_setting, &i2c_wait_on_reg_array, sizeof(struct cam_sensor_i2c_reg_array) * size);
+			CAM_DBG(CAM_SENSOR, "[GC5035_DBG] fll size = %d", size);
+		}
+
+		rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_waiton);
+
+		if (rc < 0)
+			CAM_ERR(CAM_SENSOR, "[GC5035_DBG] Failed to write Wait_on settings %d", rc);
+
+		if (reg_waiton.reg_setting) {
+			kfree(reg_waiton.reg_setting);
+			reg_waiton.reg_setting = NULL;
+		}
+
+	}
+	else if(type == 0)
+	{
+		CAM_DBG(CAM_SENSOR, "[GC5035_DBG] Write wait_off setting");
+		reg_waitoff.reg_setting = kmalloc(sizeof(struct cam_sensor_i2c_reg_array) * size, GFP_KERNEL);
+		if (reg_waitoff.reg_setting != NULL) {
+			reg_waitoff.size = size;
+			reg_waitoff.addr_type = CAMERA_SENSOR_I2C_TYPE_BYTE;
+			reg_waitoff.data_type = CAMERA_SENSOR_I2C_TYPE_BYTE;
+			reg_waitoff.delay = 0;
+			memcpy(reg_waitoff.reg_setting, &i2c_wait_off_reg_array, sizeof(struct cam_sensor_i2c_reg_array) * size);
+			CAM_DBG(CAM_SENSOR, "[GC5035_DBG] fll size = %d", size);
+		}
+
+		rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_waitoff);
+
+		if (rc < 0)
+			CAM_ERR(CAM_SENSOR, "[GC5035_DBG] Failed to write Wait_off settings %d", rc);
+
+		if (reg_waitoff.reg_setting) {
+			kfree(reg_waitoff.reg_setting);
+			reg_waitoff.reg_setting = NULL;
+		}
+	}
+
+	CAM_DBG(CAM_SENSOR, "[GC5035_DBG] write wait register settings END");
+
+	return rc;
+}
+#endif
+
+int cam_sensor_pre_apply_settings(
+	struct cam_sensor_ctrl_t *s_ctrl,
+	enum cam_sensor_packet_opcodes opcode)
+{
+	int rc = 0;
+	switch (opcode) {
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_STREAMOFF: {
+#if defined(CONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD)
+			cam_sensor_apply_gc5035_wait_settings(s_ctrl,1);
+#endif
+#if defined(CONFIG_CAMERA_FRAME_CNT_CHECK)
+			rc = cam_sensor_wait_stream_on(s_ctrl, 20);
+#endif
+			break;
+		}
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_STREAMON:
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_INITIAL_CONFIG:
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_CONFIG:
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_UPDATE:
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_PROBE:
+		default:
+			return 0;
+	}
+	return rc;
+}
+
+int cam_sensor_post_apply_settings(
+	struct cam_sensor_ctrl_t *s_ctrl,
+	enum cam_sensor_packet_opcodes opcode)
+{
+	int rc = 0;
+	struct cam_sensor_i2c_reg_setting reg_setting;
+	uint32_t gw1p_seamless_off_size = sizeof(gw1p_seamless_off)/sizeof(struct cam_sensor_i2c_reg_array);
+	switch (opcode) {
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_STREAMOFF: {
+#if defined(CONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD)
+			cam_sensor_apply_gc5035_wait_settings(s_ctrl,0);
+#endif
+#if defined(CONFIG_CAMERA_FRAME_CNT_CHECK)
+			cam_sensor_wait_stream_off(s_ctrl);
+#endif
+				if (s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_S5KGW1) {
+					memset(&reg_setting, 0, sizeof(reg_setting));
+					reg_setting.size        = gw1p_seamless_off_size;
+					reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_WORD;
+					reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_WORD;
+					reg_setting.reg_setting = gw1p_seamless_off;
+
+					rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+					if (rc < 0) {
+						CAM_ERR(CAM_SENSOR, "GW1P Seamless Off Setting Write Failed");
+						return rc;
+					}
+				}
+			break;
+		}
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_STREAMON:
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_INITIAL_CONFIG:
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_CONFIG:
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_UPDATE:
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_PROBE:
+		default:
+			return 0;
+	}
+	return rc;
+}
+#endif
 
 static int cam_sensor_update_req_mgr(
 	struct cam_sensor_ctrl_t *s_ctrl,
@@ -27,6 +299,9 @@ static int cam_sensor_update_req_mgr(
 	CAM_DBG(CAM_SENSOR, " Rxed Req Id: %llu",
 		csl_packet->header.request_id);
 	add_req.dev_hdl = s_ctrl->bridge_intf.device_hdl;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+#else
+#endif
 	if (s_ctrl->bridge_intf.crm_cb &&
 		s_ctrl->bridge_intf.crm_cb->add_req) {
 		rc = s_ctrl->bridge_intf.crm_cb->add_req(&add_req);
@@ -273,6 +548,13 @@ static int32_t cam_sensor_i2c_pkt_parse(struct cam_sensor_ctrl_t *s_ctrl,
 		i2c_reg_settings->is_settings_valid = 1;
 		break;
 	}
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+
+	case CAM_SENSOR_PACKET_OPCODE_SENSOR_MODE: {
+		break;
+	}
+
+#endif
 	case CAM_SENSOR_PACKET_OPCODE_SENSOR_READ: {
 		i2c_reg_settings = &(i2c_data->read_settings);
 		i2c_reg_settings->request_id = 0;
@@ -417,6 +699,31 @@ static int32_t cam_sensor_i2c_modes_util(
 	uint32_t i, size;
 
 	if (i2c_list->op_code == CAM_SENSOR_I2C_WRITE_RANDOM) {
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		struct cam_sensor_i2c_reg_array *reg_setting;
+		uint32_t i2c_size = 0, org_size = 0, offset = 0;
+
+		if (i2c_list->i2c_settings.size >  CCI_I2C_MAX_WRITE) {
+			reg_setting = i2c_list->i2c_settings.reg_setting;
+			org_size = i2c_list->i2c_settings.size;
+
+			while(offset < org_size) {
+				i2c_list->i2c_settings.reg_setting = reg_setting + offset;
+				i2c_size = org_size - offset;
+				if (i2c_size > CCI_I2C_MAX_WRITE)
+					i2c_size = CCI_I2C_MAX_WRITE - 1;
+				i2c_list->i2c_settings.size = i2c_size;
+				rc = camera_io_dev_write(io_master_info,
+					&(i2c_list->i2c_settings));
+				if (rc < 0)
+					break;
+				offset += i2c_size;
+			}
+			i2c_list->i2c_settings.reg_setting = reg_setting;
+			i2c_list->i2c_settings.size = org_size;
+		}
+		else
+#endif
 		rc = camera_io_dev_write(io_master_info,
 			&(i2c_list->i2c_settings));
 		if (rc < 0) {
@@ -491,6 +798,19 @@ int32_t cam_sensor_update_i2c_info(struct cam_cmd_i2c_info *i2c_info,
 			cci_client->cci_i2c_master, i2c_info->slave_addr,
 			i2c_info->i2c_freq_mode);
 	}
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	else if (s_ctrl->io_master_info.master_type == I2C_MASTER) {
+		struct i2c_client *client = s_ctrl->io_master_info.client;
+		if (!client) {
+			CAM_ERR(CAM_SENSOR, "failed: i2c client %pK",
+				client);
+			return -EINVAL;
+		}
+		client->addr = i2c_info->slave_addr;
+		CAM_DBG(CAM_SENSOR, "slave addr 0x%x",
+			client->addr);
+	}
+#endif
 
 	s_ctrl->sensordata->slave_info.sensor_slave_addr =
 		i2c_info->slave_addr;
@@ -508,10 +828,16 @@ int32_t cam_sensor_update_slave_info(struct cam_cmd_probe *probe_info,
 		probe_info->expected_data;
 	s_ctrl->sensordata->slave_info.sensor_id_mask =
 		probe_info->data_mask;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	s_ctrl->sensordata->slave_info.version_id =
+		probe_info->version_id;
+	/* Userspace passes the pipeline delay in reserved field */
+#else
 	/*
          * Userspace passes the first 8 bit pipeline delay
          * and last 8 bit slave address in reserved field.
          */
+#endif
 	s_ctrl->pipeline_delay =
 		probe_info->reserved;
 
@@ -621,7 +947,12 @@ int32_t cam_handle_mem_ptr(uint64_t handle, struct cam_sensor_ctrl_t *s_ctrl)
 		rc = -EINVAL;
 		goto end;
 	}
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	if (pkt->num_cmd_buf != 2)
+	{
+#else
 	if (pkt->num_cmd_buf < 2) {
+#endif
 		CAM_ERR(CAM_SENSOR, "Expected More Command Buffers : %d",
 			 pkt->num_cmd_buf);
 		rc = -EINVAL;
@@ -729,6 +1060,10 @@ void cam_sensor_shutdown(struct cam_sensor_ctrl_t *s_ctrl)
 		&s_ctrl->sensordata->power_info;
 	int rc = 0;
 
+#if defined(CONFIG_CAMERA_FRAME_CNT_DBG)
+	cam_sensor_thread_destroy(s_ctrl);
+#endif
+
 	if ((s_ctrl->sensor_state == CAM_SENSOR_INIT) &&
 		(s_ctrl->is_probe_succeed == 0))
 		return;
@@ -736,8 +1071,14 @@ void cam_sensor_shutdown(struct cam_sensor_ctrl_t *s_ctrl)
 	cam_sensor_release_stream_rsc(s_ctrl);
 	cam_sensor_release_per_frame_resource(s_ctrl);
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	if (s_ctrl->sensor_state != CAM_SENSOR_INIT) {
+		cam_sensor_power_down(s_ctrl);
+	}
+#else
 	if (s_ctrl->sensor_state != CAM_SENSOR_INIT)
 		cam_sensor_power_down(s_ctrl);
+#endif
 
 	if (s_ctrl->bridge_intf.device_hdl != -1) {
 		rc = cam_destroy_device_hdl(s_ctrl->bridge_intf.device_hdl);
@@ -775,6 +1116,12 @@ int cam_sensor_match_id(struct cam_sensor_ctrl_t *s_ctrl)
 			 slave_info);
 		return -EINVAL;
 	}
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ)
+	if (slave_info->sensor_id == 0x0616) {
+		usleep_range(500,600);
+
+	}
+#endif
 
 
 	rc = camera_io_dev_read(
@@ -783,6 +1130,12 @@ int cam_sensor_match_id(struct cam_sensor_ctrl_t *s_ctrl)
 		&chipid,
 		s_ctrl->sensor_probe_addr_type,
 		s_ctrl->sensor_probe_data_type);
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG) && defined(CONFIG_SAMSUNG_SUPPORT_MULTI_MODULE)
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "i2c failed, rc = %d", rc);
+		return rc;
+	}
+#endif
 
 	CAM_DBG(CAM_SENSOR, "read id: 0x%x expected id 0x%x:",
 		chipid, slave_info->sensor_id);
@@ -795,12 +1148,252 @@ int cam_sensor_match_id(struct cam_sensor_ctrl_t *s_ctrl)
 	return rc;
 }
 
+#if defined(CONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD)
+int32_t gc5035_otp_dd_autoload_process(struct cam_sensor_ctrl_t *s_ctrl)
+{
+	//Temporary Register Settings Holders for Write Operation
+	struct cam_sensor_i2c_reg_setting reg_setting;
+	struct cam_sensor_i2c_reg_array reg_arr;
+	//Store Result of Function
+	int rc = 0;
+	//Temporary Variable for Reading Different Register Values
+	uint32_t reg_val = 0;
+	//Variable for Storing Information about Number of Bad Pixels
+	uint16_t dd_num = 0;
+
+	uint32_t dd_autoload_step1_size       = sizeof(dd_autoload_step1_reg_arr)/sizeof(struct cam_sensor_i2c_reg_array);
+	uint32_t dd_autoload_step3_size       = sizeof(dd_autoload_step3_reg_arr)/sizeof(struct cam_sensor_i2c_reg_array);
+	uint32_t dd_autoload_defect_qty1_size = sizeof(dd_autoload_defect_qty1_reg_arr)/sizeof(struct cam_sensor_i2c_reg_array);
+	uint32_t dd_autoload_defect_qty2_size = sizeof(dd_autoload_defect_qty2_reg_arr)/sizeof(struct cam_sensor_i2c_reg_array);
+	uint32_t dd_autoload_step4_size       = sizeof(dd_autoload_step4_reg_arr)/sizeof(struct cam_sensor_i2c_reg_array);
+	uint32_t dd_autoload_step5_size       = sizeof(dd_autoload_step5_reg_arr)/sizeof(struct cam_sensor_i2c_reg_array);
+	uint32_t dd_autoload_step7_size       = sizeof(dd_autoload_step7_reg_arr)/sizeof(struct cam_sensor_i2c_reg_array);
+
+	/* Step - 1 - Start */
+
+	memset(&reg_setting, 0, sizeof(reg_setting));
+	reg_setting.size        = dd_autoload_step1_size;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.reg_setting = dd_autoload_step1_reg_arr;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 1 failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP Autoload Step 1 Success");
+	}
+
+	/* Step - 1 - End */
+
+	/* Step - 2 - Start */
+
+	memset(&reg_setting, 0, sizeof(reg_setting));
+	reg_setting.size        = dd_autoload_step3_size;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.reg_setting = dd_autoload_step3_reg_arr;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 2 failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP Autoload Step 2 Success");
+	}
+
+	/* Step - 2 - End */
+
+	/* Step - 3 - Start */
+
+	memset(&reg_setting, 0, sizeof(reg_setting));
+	reg_setting.size        = dd_autoload_defect_qty1_size;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.reg_setting = dd_autoload_defect_qty1_reg_arr;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 3a failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 3a Success");
+	}
+
+	rc = camera_io_dev_read(
+			&(s_ctrl->io_master_info),
+			DD_AUTOLOAD_TOTAL_NUM_BAD_PIXEL, &reg_val,
+			CAMERA_SENSOR_I2C_TYPE_BYTE,
+			CAMERA_SENSOR_I2C_TYPE_BYTE);
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP Read register address fail %d", rc);
+		return rc;
+	} else {
+		dd_num += reg_val;
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP Read register address 0x%x, register value 0x%x", DD_AUTOLOAD_TOTAL_NUM_BAD_PIXEL, reg_val);
+	}
+
+	memset(&reg_setting, 0, sizeof(reg_setting));
+	reg_setting.size        = dd_autoload_defect_qty2_size;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.reg_setting = dd_autoload_defect_qty2_reg_arr;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 3b failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 3b Success");
+	}
+
+	rc = camera_io_dev_read(
+			&(s_ctrl->io_master_info),
+			DD_AUTOLOAD_TOTAL_NUM_BAD_PIXEL, &reg_val,
+			CAMERA_SENSOR_I2C_TYPE_BYTE,
+			CAMERA_SENSOR_I2C_TYPE_BYTE);
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP Read register address fail %d", rc);
+		return rc;
+	} else {
+		dd_num += reg_val;
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP Read register address 0x%x, register value 0x%x", DD_AUTOLOAD_TOTAL_NUM_BAD_PIXEL, reg_val);
+	}
+
+	/* Step - 3 - End */
+
+	/* Step - 4 - Start */
+
+	reg_arr.reg_addr = 0x01;
+	reg_arr.reg_data = 0x00;
+	reg_setting.reg_setting = &reg_arr;
+	reg_setting.size = 1;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP MACRO DD Autoload Step 4a DD NUM failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP MACRO DD Autoload Step 4a DD NUM Success");
+	}
+
+	reg_arr.reg_addr = 0x02;
+	reg_arr.reg_data = dd_num;
+	reg_setting.reg_setting = &reg_arr;
+	reg_setting.size = 1;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 4b DD NUM failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 4b DD NUM Success with dd num 0x%x", dd_num);
+	}
+
+	memset(&reg_setting, 0, sizeof(reg_setting));
+	reg_setting.size        = dd_autoload_step4_size;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.reg_setting = dd_autoload_step4_reg_arr;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 4 failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 4 Success");
+	}
+
+	/* Step - 4 - End */
+
+	/* Step - 5 - Start */
+
+	memset(&reg_setting, 0, sizeof(reg_setting));
+	reg_setting.size        = dd_autoload_step5_size;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.reg_setting = dd_autoload_step5_reg_arr;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 5 failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 5 Success");
+	}
+
+	/* Step - 5 - End */
+
+	/* Step - 6 - Start */
+
+	msleep(4); //Autoload Process takes 4ms to complete
+
+	/* Step - 6 - End */
+
+	/* Step - 7 - Start */
+
+	memset(&reg_setting, 0, sizeof(reg_setting));
+	reg_setting.size        = dd_autoload_step7_size;
+	reg_setting.addr_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.data_type   = CAMERA_SENSOR_I2C_TYPE_BYTE;
+	reg_setting.reg_setting = dd_autoload_step7_reg_arr;
+
+	rc = camera_io_dev_write(&s_ctrl->io_master_info, &reg_setting);
+
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 7 failed");
+		return rc;
+	} else {
+		CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP DD Autoload Step 7 Success");
+	}
+
+	/* Step - 7 - End */
+
+	CAM_ERR(CAM_SENSOR, "DPC_DBG GC5035 Macro Sensor OTP Proceed to Resolution/Stream On");
+
+	return rc;
+}
+#endif
+
 int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 	void *arg)
 {
 	int rc = 0, pkt_opcode = 0;
 	struct cam_control *cmd = (struct cam_control *)arg;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	struct cam_sensor_power_ctrl_t *power_info =
+		&s_ctrl->sensordata->power_info;
+	uint8_t retry_count = 0;
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+	struct cam_hw_param *hw_param = NULL;
+#endif
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ)
+	uint32_t version_id = 0;
+	uint16_t sensor_id = 0;
+	uint16_t expected_version_id = 0;
+#endif
+#if defined(CONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD)
+	uint16_t autoload_retry_count = 2;
+#endif
+
+	int RETRY_CNT = 3;
+
+#else
 	struct cam_sensor_power_ctrl_t *power_info = NULL;
+#endif
 	if (!s_ctrl || !arg) {
 		CAM_ERR(CAM_SENSOR, "s_ctrl is NULL");
 		return -EINVAL;
@@ -824,6 +1417,9 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 				"Already Sensor Probed in the slot");
 			break;
 		}
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+		sec_sensor_position = s_ctrl->id;
+#endif
 
 		if (cmd->handle_type ==
 			CAM_HANDLE_MEM_HANDLE) {
@@ -863,6 +1459,169 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 			goto free_power_settings;
 		}
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		for(retry_count = 0; retry_count < RETRY_CNT; retry_count++) {
+			/* Power up and probe sensor */
+			rc = cam_sensor_power_up(s_ctrl);
+			if (rc < 0) {
+				CAM_ERR(CAM_SENSOR, "power up failed");
+				goto free_power_settings;
+			}
+
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ)
+		if ((s_ctrl->soc_info.index == 0) &&
+			(s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_S5KGW1)) { // check Rear GW1P
+
+			sensor_id = s_ctrl->sensordata->slave_info.sensor_id;
+			expected_version_id = s_ctrl->sensordata->slave_info.version_id;
+
+			rc = camera_io_dev_read(
+				&(s_ctrl->io_master_info),
+				0x0002, &version_id,
+				CAMERA_SENSOR_I2C_TYPE_WORD,
+				CAMERA_SENSOR_I2C_TYPE_WORD);
+
+			version_id>>=8; //Shift 8 bits to get two characters only.
+
+			if (rc < 0) {
+				CAM_ERR(CAM_SENSOR, "Read version id fail %d", rc);
+			} else {
+				CAM_ERR(CAM_SENSOR,
+					"Read version id 0x%x,expected_version_id 0x%x", version_id, expected_version_id);
+
+					if (version_id == expected_version_id && version_id == 0XA0)
+						CAM_ERR(CAM_SENSOR, "Found GW1P Non OTP Sensor");
+					else if (version_id == expected_version_id && version_id == 0XA1)
+						CAM_ERR(CAM_SENSOR, "Found GW1P OTP Sensor");
+					else {
+						CAM_ERR(CAM_SENSOR, "Not matched");
+						rc = -EINVAL;
+						cam_sensor_power_down(s_ctrl);
+						goto release_mutex;
+				}
+			}
+		}
+		else if (((s_ctrl->soc_info.index == 1) || (s_ctrl->soc_info.index == 13)) &&
+			(s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_S5KGD2)){ // check front GD2
+
+			sensor_id = s_ctrl->sensordata->slave_info.sensor_id;
+			expected_version_id = s_ctrl->sensordata->slave_info.version_id;
+
+			rc = camera_io_dev_read(
+				&(s_ctrl->io_master_info),
+				0x0002, &version_id,
+				CAMERA_SENSOR_I2C_TYPE_WORD,
+				CAMERA_SENSOR_I2C_TYPE_WORD);
+
+			if (rc < 0) {
+				CAM_ERR(CAM_SENSOR, "GD2 Read version id fail %d", rc);
+			} else {
+				CAM_INFO(CAM_SENSOR,
+					"GD2 Read version id 0x%x,expected_version_id 0x%x", version_id, expected_version_id);
+
+					if (version_id == expected_version_id && version_id == 0X0)
+						CAM_INFO(CAM_SENSOR, "Found GD2 Non OTP Sensor");
+					else if (version_id == expected_version_id && version_id == 0XA001)
+						CAM_INFO(CAM_SENSOR, "Found GD2 OTP Sensor");
+					else {
+						CAM_INFO(CAM_SENSOR, "GD2 Not matched");
+						rc = -EINVAL;
+						cam_sensor_power_down(s_ctrl);
+						goto release_mutex;
+				}
+			}
+		}
+#endif
+
+
+			/* Match sensor ID */
+			rc = cam_sensor_match_id(s_ctrl);
+			if ((rc < 0) && (retry_count < (RETRY_CNT - 1)))  {
+				CAM_WARN(CAM_SENSOR, "sensor match ID failed, trying again, retry count = %u", retry_count);
+				cam_sensor_power_down(s_ctrl);
+				msleep(20);
+			}
+			else
+				break;
+		}
+
+#if defined(CONFIG_SAMSUNG_SUPPORT_MULTI_MODULE)
+		if (((rc == -ENODEV) || (rc == -ENOTCONN) || (rc == -EINVAL)) &&
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ)
+            (((s_ctrl->soc_info.index == SEC_WIDE_SENSOR) && (s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_S5KGW1)) ||
+            ((s_ctrl->soc_info.index == SEC_FRONT_SENSOR) && (s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_S5KGD2)) ||
+            ((s_ctrl->soc_info.index == SEC_FRONT_FULL_SENSOR) && (s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_S5KGD2))))
+#else
+			((s_ctrl->soc_info.index == SEC_WIDE_SENSOR) ||
+			(s_ctrl->soc_info.index == SEC_TELE_SENSOR) ||
+			(s_ctrl->soc_info.index == SEC_ULTRA_WIDE_SENSOR)))
+#endif
+		{
+			cam_sensor_power_down(s_ctrl);
+			msleep(20);
+			goto free_power_settings;
+		}
+#endif
+
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+		if (rc < 0) {
+			CAM_ERR(CAM_UTIL, "[HWB]failed rc %d\n", rc);
+			if (s_ctrl != NULL) {
+				switch (s_ctrl->id) {
+				case CAMERA_0:
+					if (!msm_is_sec_get_rear_hw_param(&hw_param)) {
+						if (hw_param != NULL) {
+							CAM_ERR(CAM_UTIL, "[HWB][R][I2C] Err\n");
+							hw_param->i2c_sensor_err_cnt++;
+							hw_param->need_update_to_file = TRUE;
+						}
+					}
+					break;
+
+				case CAMERA_1:
+				case CAMERA_12:
+					if (!msm_is_sec_get_front_hw_param(&hw_param)) {
+						if (hw_param != NULL) {
+							CAM_ERR(CAM_UTIL, "[HWB][F][I2C] Err\n");
+							hw_param->i2c_sensor_err_cnt++;
+							hw_param->need_update_to_file = TRUE;
+						}
+					}
+					break;
+
+
+#if defined(CONFIG_SAMSUNG_REAR_DUAL) || defined(CONFIG_SAMSUNG_REAR_TRIPLE)
+				case CAMERA_2:
+					if (!msm_is_sec_get_rear2_hw_param(&hw_param)) {
+						if (hw_param != NULL) {
+							CAM_ERR(CAM_UTIL, "[HWB][R2][I2C] Err\n");
+							hw_param->i2c_sensor_err_cnt++;
+							hw_param->need_update_to_file = TRUE;
+						}
+					}
+					break;
+#endif
+
+#if defined(CONFIG_SAMSUNG_REAR_TRIPLE)
+				case CAMERA_3:
+					if (!msm_is_sec_get_rear3_hw_param(&hw_param)) {
+						if (hw_param != NULL) {
+							CAM_ERR(CAM_UTIL, "[HWB][R3][I2C] Err\n");
+							hw_param->i2c_sensor_err_cnt++;
+							hw_param->need_update_to_file = TRUE;
+						}
+					}
+					break;
+#endif
+
+				default:
+					CAM_DBG(CAM_UTIL, "[NON][I2C][%d] Unsupport\n", s_ctrl->id);
+					break;
+				}
+			}
+		}
+#endif
+#else
 		/* Power up and probe sensor */
 		rc = cam_sensor_power_up(s_ctrl);
 		if (rc < 0) {
@@ -877,6 +1636,7 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 			msleep(20);
 			goto free_power_settings;
 		}
+#endif
 
 		CAM_INFO(CAM_SENSOR,
 			"Probe success,slot:%d,slave_addr:0x%x,sensor_id:0x%x",
@@ -943,6 +1703,21 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 
 		CAM_DBG(CAM_SENSOR, "Device Handle: %d",
 			sensor_acq_dev.device_handle);
+
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+		if (MAX_CAMERAS > s_ctrl->id) {
+			sec_sensor_position = s_ctrl->id;
+			CAM_ERR(CAM_UTIL, "[HWB]sensor_position: %d", sec_sensor_position);
+		}
+#endif
+
+#if defined(CONFIG_CAMERA_SSM_I2C_ENV)
+		if (s_ctrl->id == CAMERA_0)
+		{
+			g_s_ctrl_ssm = s_ctrl;
+		}
+#endif
+
 		if (copy_to_user(u64_to_user_ptr(cmd->handle),
 			&sensor_acq_dev,
 			sizeof(struct cam_sensor_acquire_dev))) {
@@ -953,6 +1728,36 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 			s_ctrl->bridge_intf.session_hdl = -1;
 			goto release_mutex;
 		}
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+		for(retry_count = 0; retry_count < RETRY_CNT; retry_count++) {
+			rc = cam_sensor_power_up(s_ctrl);
+			if (rc < 0) {
+				CAM_ERR(CAM_SENSOR, "Sensor Power up failed");
+				goto release_mutex;
+			}
+
+			/* Match sensor ID */
+			rc = cam_sensor_match_id(s_ctrl);
+			if ((rc < 0) && (retry_count < (RETRY_CNT - 1)))  {
+				CAM_WARN(CAM_SENSOR, "sensor match ID failed, trying again, retry count = %u", retry_count);
+				cam_sensor_power_down(s_ctrl);
+				msleep(20);
+			}
+			else
+				break;
+		}
+
+		if (rc < 0) {
+			cam_sensor_power_down(s_ctrl);
+			msleep(20);
+			if (s_ctrl->bridge_intf.device_hdl != -1)
+				cam_destroy_device_hdl(s_ctrl->bridge_intf.device_hdl);
+			s_ctrl->bridge_intf.device_hdl = -1;
+			s_ctrl->bridge_intf.link_hdl = -1;
+			s_ctrl->bridge_intf.session_hdl = -1;
+			goto release_mutex;
+		}
+#else
 
 		rc = cam_sensor_power_up(s_ctrl);
 		if (rc < 0) {
@@ -962,6 +1767,7 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 			s_ctrl->bridge_intf.session_hdl = -1;
 			goto release_mutex;
 		}
+#endif
 
 		s_ctrl->sensor_state   = CAM_SENSOR_ACQUIRE;
 		s_ctrl->last_flush_req = 0;
@@ -990,6 +1796,8 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 			rc = -EAGAIN;
 			goto release_mutex;
 		}
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+#endif
 
 		rc = cam_sensor_power_down(s_ctrl);
 		if (rc < 0) {
@@ -1048,6 +1856,19 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 			goto release_mutex;
 		}
 
+#if defined(CONFIG_CAMERA_FRAME_CNT_DBG)
+		// To print frame count,
+		// echo 1 > /sys/module/cam_sensor_core/parameters/frame_cnt_dbg
+		if (frame_cnt_dbg > 0)
+		{
+			rc = cam_sensor_thread_create(s_ctrl);
+			if (rc < 0) {
+				CAM_ERR(CAM_SENSOR, "Failed create sensor thread");
+				goto release_mutex;
+			}
+		}
+#endif
+
 		if (s_ctrl->i2c_data.streamon_settings.is_settings_valid &&
 			(s_ctrl->i2c_data.streamon_settings.request_id == 0)) {
 			rc = cam_sensor_apply_settings(s_ctrl, 0,
@@ -1089,6 +1910,10 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 			goto release_mutex;
 		}
 
+#if defined(CONFIG_CAMERA_FRAME_CNT_DBG)
+		cam_sensor_thread_destroy(s_ctrl);
+#endif
+
 		if (s_ctrl->i2c_data.streamoff_settings.is_settings_valid &&
 			(s_ctrl->i2c_data.streamoff_settings.request_id == 0)) {
 			rc = cam_sensor_apply_settings(s_ctrl, 0,
@@ -1116,7 +1941,13 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 		}
 		if (s_ctrl->i2c_data.init_settings.is_settings_valid &&
 			(s_ctrl->i2c_data.init_settings.request_id == 0)) {
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+#if defined(CONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD)
+init:
+#endif
+#else
 
+#endif
 			pkt_opcode =
 				CAM_SENSOR_PACKET_OPCODE_SENSOR_INITIAL_CONFIG;
 			rc = cam_sensor_apply_settings(s_ctrl, 0,
@@ -1139,9 +1970,29 @@ int32_t cam_sensor_driver_cmd(struct cam_sensor_ctrl_t *s_ctrl,
 				CAM_ERR(CAM_SENSOR,
 					"cannot apply init settings rc= %d",
 					rc);
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
 				delete_request(&s_ctrl->i2c_data.init_settings);
 				goto release_mutex;
 			}
+#if defined(CONFIG_GC5035_MACRO_OTP_DD_AUTOLOAD)
+			if (s_ctrl->sensordata->slave_info.sensor_id == SENSOR_ID_GC5035) {
+				if (autoload_retry_count > 0) {
+					rc = gc5035_otp_dd_autoload_process(s_ctrl);
+					if (rc < 0) {
+						CAM_ERR(CAM_SENSOR, "GC5035 OTP DD Autoload Failed");
+						autoload_retry_count--;
+						goto init;
+					} else {
+						CAM_ERR(CAM_SENSOR, "GC5035 OTP DD Autoload Success");
+					}
+				}
+			}
+#endif
+#else
+				delete_request(&s_ctrl->i2c_data.init_settings);
+				goto release_mutex;
+			}
+#endif
 			rc = delete_request(&s_ctrl->i2c_data.init_settings);
 			if (rc < 0) {
 				CAM_ERR(CAM_SENSOR,
@@ -1288,6 +2139,7 @@ int cam_sensor_power(struct v4l2_subdev *sd, int on)
 	return 0;
 }
 
+
 int cam_sensor_power_up(struct cam_sensor_ctrl_t *s_ctrl)
 {
 	int rc;
@@ -1295,11 +2147,78 @@ int cam_sensor_power_up(struct cam_sensor_ctrl_t *s_ctrl)
 	struct cam_camera_slave_info *slave_info;
 	struct cam_hw_soc_info *soc_info =
 		&s_ctrl->soc_info;
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+	struct cam_hw_param *hw_param = NULL;
+#endif
 
 	if (!s_ctrl) {
 		CAM_ERR(CAM_SENSOR, "failed: %pK", s_ctrl);
 		return -EINVAL;
 	}
+
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+	if (s_ctrl != NULL) {
+		switch (s_ctrl->id) {
+			case CAMERA_0:
+				if (!msm_is_sec_get_rear_hw_param(&hw_param)) {
+					if (hw_param != NULL) {
+						CAM_DBG(CAM_UTIL, "[R][INIT] Init\n");
+						hw_param->i2c_chk = FALSE;
+						hw_param->mipi_chk = FALSE;
+						hw_param->need_update_to_file = FALSE;
+						hw_param->comp_chk = FALSE;
+					}
+				}
+				break;
+
+			case CAMERA_1:
+			case CAMERA_12:
+				if (!msm_is_sec_get_front_hw_param(&hw_param)) {
+					if (hw_param != NULL) {
+						CAM_DBG(CAM_UTIL, "[F][INIT] Init\n");
+						hw_param->i2c_chk = FALSE;
+						hw_param->mipi_chk = FALSE;
+						hw_param->need_update_to_file = FALSE;
+						hw_param->comp_chk = FALSE;
+					}
+				}
+				break;
+
+
+#if defined(CONFIG_SAMSUNG_REAR_DUAL) || defined(CONFIG_SAMSUNG_REAR_TRIPLE)
+			case CAMERA_2:
+				if (!msm_is_sec_get_rear2_hw_param(&hw_param)) {
+					if (hw_param != NULL) {
+						CAM_DBG(CAM_UTIL, "[R2][INIT] Init\n");
+						hw_param->i2c_chk = FALSE;
+						hw_param->mipi_chk = FALSE;
+						hw_param->need_update_to_file = FALSE;
+						hw_param->comp_chk = FALSE;
+					}
+				}
+				break;
+#endif
+
+#if defined(CONFIG_SAMSUNG_REAR_TRIPLE)
+			case CAMERA_3:
+				if (!msm_is_sec_get_rear3_hw_param(&hw_param)) {
+					if (hw_param != NULL) {
+						CAM_DBG(CAM_UTIL, "[R3][INIT] Init\n");
+						hw_param->i2c_chk = FALSE;
+						hw_param->mipi_chk = FALSE;
+						hw_param->need_update_to_file = FALSE;
+						hw_param->comp_chk = FALSE;
+					}
+				}
+				break;
+#endif
+
+			default:
+				CAM_DBG(CAM_UTIL, "[NON][INIT][%d] Unsupport\n", s_ctrl->id);
+				break;
+		}
+	}
+#endif
 
 	power_info = &s_ctrl->sensordata->power_info;
 	slave_info = &(s_ctrl->sensordata->slave_info);
@@ -1319,11 +2238,22 @@ int cam_sensor_power_up(struct cam_sensor_ctrl_t *s_ctrl)
 		}
 	}
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+
+	rc = cam_sensor_core_power_up(power_info, soc_info);
+	if (rc < 0) {
+		CAM_ERR(CAM_SENSOR, "power up the core is failed:%d", rc);
+
+		return rc;
+	}
+
+#else
 	rc = cam_sensor_core_power_up(power_info, soc_info);
 	if (rc < 0) {
 		CAM_ERR(CAM_SENSOR, "power up the core is failed:%d", rc);
 		return rc;
 	}
+#endif
 
 	rc = camera_io_init(&(s_ctrl->io_master_info));
 	if (rc < 0) {
@@ -1345,11 +2275,94 @@ int cam_sensor_power_down(struct cam_sensor_ctrl_t *s_ctrl)
 	struct cam_sensor_power_ctrl_t *power_info;
 	struct cam_hw_soc_info *soc_info;
 	int rc = 0;
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+	struct cam_hw_param *hw_param = NULL;
+#endif
 
 	if (!s_ctrl) {
 		CAM_ERR(CAM_SENSOR, "failed: s_ctrl %pK", s_ctrl);
 		return -EINVAL;
 	}
+
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+	if (s_ctrl != NULL) {
+		switch (s_ctrl->id) {
+			case CAMERA_0:
+				if (!msm_is_sec_get_rear_hw_param(&hw_param)) {
+					if (hw_param != NULL) {
+						hw_param->i2c_chk = FALSE;
+						hw_param->mipi_chk = FALSE;
+						hw_param->comp_chk = FALSE;
+
+						if (hw_param->need_update_to_file) {
+						CAM_DBG(CAM_UTIL, "[R][DEINIT] Update\n");
+						msm_is_sec_copy_err_cnt_to_file();
+						}
+						hw_param->need_update_to_file = FALSE;
+					}
+				}
+				break;
+
+			case CAMERA_1:
+			case CAMERA_12:
+				if (!msm_is_sec_get_front_hw_param(&hw_param)) {
+					if (hw_param != NULL) {
+						hw_param->i2c_chk = FALSE;
+						hw_param->mipi_chk = FALSE;
+						hw_param->comp_chk = FALSE;
+
+						if (hw_param->need_update_to_file) {
+							CAM_DBG(CAM_UTIL, "[F][DEINIT] Update\n");
+							msm_is_sec_copy_err_cnt_to_file();
+						}
+							hw_param->need_update_to_file = FALSE;
+					}
+				}
+				break;
+
+
+#if defined(CONFIG_SAMSUNG_REAR_DUAL) || defined(CONFIG_SAMSUNG_REAR_TRIPLE)
+			case CAMERA_2:
+				if (!msm_is_sec_get_rear2_hw_param(&hw_param)) {
+					if (hw_param != NULL) {
+						hw_param->i2c_chk = FALSE;
+						hw_param->mipi_chk = FALSE;
+						hw_param->comp_chk = FALSE;
+
+						if (hw_param->need_update_to_file) {
+							CAM_DBG(CAM_UTIL, "[R2][DEINIT] Update\n");
+							msm_is_sec_copy_err_cnt_to_file();
+						}
+						hw_param->need_update_to_file = FALSE;
+					}
+				}
+				break;
+#endif
+
+#if defined(CONFIG_SAMSUNG_REAR_TRIPLE)
+			case CAMERA_3:
+				if (!msm_is_sec_get_rear3_hw_param(&hw_param)) {
+					if (hw_param != NULL) {
+						hw_param->i2c_chk = FALSE;
+						hw_param->mipi_chk = FALSE;
+						hw_param->comp_chk = FALSE;
+
+						if (hw_param->need_update_to_file) {
+							CAM_DBG(CAM_UTIL, "[R3][DEINIT] Update\n");
+							msm_is_sec_copy_err_cnt_to_file();
+						}
+						hw_param->need_update_to_file = FALSE;
+					}
+				}
+				break;
+#endif
+
+			default:
+				CAM_DBG(CAM_UTIL, "[NON][DEINIT][%d] Unsupport\n", s_ctrl->id);
+				break;
+		}
+	}
+#endif
 
 	power_info = &s_ctrl->sensordata->power_info;
 	soc_info = &s_ctrl->soc_info;
@@ -1358,7 +2371,19 @@ int cam_sensor_power_down(struct cam_sensor_ctrl_t *s_ctrl)
 		CAM_ERR(CAM_SENSOR, "failed: power_info %pK", power_info);
 		return -EINVAL;
 	}
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ)
+    msleep(2);
+#endif
+
 	rc = cam_sensor_util_power_down(power_info, soc_info);
+
+
+
+#else
+	rc = cam_sensor_util_power_down(power_info, soc_info);
+#endif
 	if (rc < 0) {
 		CAM_ERR(CAM_SENSOR, "power down the core is failed:%d", rc);
 		return rc;
@@ -1412,6 +2437,9 @@ int cam_sensor_apply_settings(struct cam_sensor_ctrl_t *s_ctrl,
 			return 0;
 		}
 		if (i2c_set->is_settings_valid == 1) {
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+			cam_sensor_pre_apply_settings(s_ctrl, opcode);
+#endif
 			list_for_each_entry(i2c_list,
 				&(i2c_set->list_head), list) {
 				rc = cam_sensor_i2c_modes_util(
@@ -1419,11 +2447,21 @@ int cam_sensor_apply_settings(struct cam_sensor_ctrl_t *s_ctrl,
 					i2c_list);
 				if (rc < 0) {
 					CAM_ERR(CAM_SENSOR,
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+						"Failed to apply settings: %d Sensor=0x%x",
+						rc, s_ctrl->sensordata->slave_info.sensor_id);
+					return rc;
+				}
+			}
+
+			cam_sensor_post_apply_settings(s_ctrl, opcode);
+#else
 						"Failed to apply settings: %d",
 						rc);
 					return rc;
 				}
 			}
+#endif
 		}
 	} else if (req_id > 0) {
 		offset = req_id % MAX_PER_FRAME_ARRAY;
@@ -1442,8 +2480,13 @@ int cam_sensor_apply_settings(struct cam_sensor_ctrl_t *s_ctrl,
 					i2c_list);
 				if (rc < 0) {
 					CAM_ERR(CAM_SENSOR,
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+						"Failed to apply settings: %d Sensor=0x%x",
+						rc, s_ctrl->sensordata->slave_info.sensor_id);
+#else
 						"Failed to apply settings: %d",
 						rc);
+#endif
 					msleep(20);
 					rc = cam_sensor_i2c_modes_util(
 						&(s_ctrl->io_master_info),
@@ -1656,3 +2699,261 @@ int32_t cam_sensor_flush_request(struct cam_req_mgr_flush_request *flush_req)
 	mutex_unlock(&(s_ctrl->cam_sensor_mutex));
 	return rc;
 }
+
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+void msm_is_sec_init_all_cnt(void)
+{
+	CAM_INFO(CAM_UTIL, "All_Init_Cnt\n");
+	memset(&cam_hwparam_collector, 0, sizeof(struct cam_hw_param_collector));
+}
+
+void msm_is_sec_init_err_cnt_file(struct cam_hw_param *hw_param)
+{
+	if (hw_param != NULL) {
+		CAM_INFO(CAM_UTIL, "Init_Cnt\n");
+
+		memset(hw_param, 0, sizeof(struct cam_hw_param));
+		msm_is_sec_copy_err_cnt_to_file();
+	} else {
+		CAM_INFO(CAM_UTIL, "NULL\n");
+	}
+}
+
+void msm_is_sec_dbg_check(void)
+{
+	CAM_INFO(CAM_UTIL, "Dbg E\n");
+	CAM_INFO(CAM_UTIL, "Dbg X\n");
+}
+
+void msm_is_sec_copy_err_cnt_to_file(void)
+{
+#if defined(HWB_FILE_OPERATION)
+	struct file *fp = NULL;
+	mm_segment_t old_fs;
+	long nwrite = 0;
+	int old_mask = 0;
+
+	CAM_INFO(CAM_UTIL, "To_F\n");
+
+	old_fs = get_fs();
+	set_fs(KERNEL_DS);
+	old_mask = sys_umask(0);
+
+	fp = filp_open(CAM_HW_ERR_CNT_FILE_PATH, O_WRONLY | O_CREAT | O_TRUNC | O_SYNC, 0660);
+	if (IS_ERR_OR_NULL(fp)) {
+		CAM_ERR(CAM_UTIL, "[HWB][To_F] Err\n");
+		sys_umask(old_mask);
+		set_fs(old_fs);
+		return;
+	}
+
+	nwrite = vfs_write(fp, (char *)&cam_hwparam_collector, sizeof(struct cam_hw_param_collector), &fp->f_pos);
+
+	filp_close(fp, NULL);
+	fp = NULL;
+	sys_umask(old_mask);
+	set_fs(old_fs);
+#endif
+}
+
+void msm_is_sec_copy_err_cnt_from_file(void)
+{
+#if defined(HWB_FILE_OPERATION)
+	struct file *fp = NULL;
+	mm_segment_t old_fs;
+	long nread = 0;
+	int ret = 0;
+
+	ret = msm_is_sec_file_exist(CAM_HW_ERR_CNT_FILE_PATH, HW_PARAMS_NOT_CREATED);
+	if (ret == 1) {
+		CAM_INFO(CAM_UTIL, "From_F\n");
+		old_fs = get_fs();
+		set_fs(KERNEL_DS);
+
+		fp = filp_open(CAM_HW_ERR_CNT_FILE_PATH, O_RDONLY, 0660);
+		if (IS_ERR_OR_NULL(fp)) {
+			CAM_ERR(CAM_UTIL, "[HWB][From_F] Err\n");
+			set_fs(old_fs);
+			return;
+		}
+
+		nread = vfs_read(fp, (char *)&cam_hwparam_collector, sizeof(struct cam_hw_param_collector), &fp->f_pos);
+
+		filp_close(fp, NULL);
+		fp = NULL;
+		set_fs(old_fs);
+	} else {
+		CAM_INFO(CAM_UTIL, "NoEx_F\n");
+	}
+#endif
+}
+
+int msm_is_sec_file_exist(char *filename, hw_params_check_type chktype)
+{
+	int ret = 0;
+#if defined(HWB_FILE_OPERATION)
+	struct file *fp = NULL;
+	mm_segment_t old_fs;
+	long nwrite = 0;
+	int old_mask = 0;
+
+	old_fs = get_fs();
+	set_fs(KERNEL_DS);
+
+	if (sys_access(filename, 0) == 0) {
+		CAM_INFO(CAM_UTIL, "Ex_F\n");
+		ret = 1;
+	} else {
+		switch (chktype) {
+		case HW_PARAMS_CREATED:
+			CAM_INFO(CAM_UTIL, "Ex_Cr\n");
+			msm_is_sec_init_all_cnt();
+
+			old_mask = sys_umask(0);
+
+			fp = filp_open(CAM_HW_ERR_CNT_FILE_PATH, O_WRONLY | O_CREAT | O_TRUNC | O_SYNC, 0660);
+			if (IS_ERR_OR_NULL(fp)) {
+				CAM_ERR(CAM_UTIL, "[HWB][Ex_F] ERROR\n");
+				ret = 0;
+			} else {
+				nwrite = vfs_write(fp, (char *)&cam_hwparam_collector, sizeof(struct cam_hw_param_collector), &fp->f_pos);
+
+				filp_close(fp, current->files);
+				fp = NULL;
+				ret = 2;
+			}
+			sys_umask(old_mask);
+			break;
+
+		case HW_PARAMS_NOT_CREATED:
+			CAM_INFO(CAM_UTIL, "Ex_NoCr\n");
+			ret = 0;
+			break;
+
+		default:
+			CAM_INFO(CAM_UTIL, "Ex_Err\n");
+			ret = 0;
+			break;
+		}
+	}
+
+	set_fs(old_fs);
+#endif
+
+	return ret;
+}
+
+int msm_is_sec_get_sensor_position(uint32_t **cam_position)
+{
+	*cam_position = &sec_sensor_position;
+	return 0;
+}
+
+int msm_is_sec_get_sensor_comp_mode(uint32_t **sensor_clk_size)
+{
+	*sensor_clk_size = &sec_sensor_clk_size;
+	return 0;
+}
+
+int msm_is_sec_get_rear_hw_param(struct cam_hw_param **hw_param)
+{
+	*hw_param = &cam_hwparam_collector.rear_hwparam;
+	return 0;
+}
+
+int msm_is_sec_get_front_hw_param(struct cam_hw_param **hw_param)
+{
+	*hw_param = &cam_hwparam_collector.front_hwparam;
+	return 0;
+}
+
+int msm_is_sec_get_iris_hw_param(struct cam_hw_param **hw_param)
+{
+	*hw_param = &cam_hwparam_collector.iris_hwparam;
+	return 0;
+}
+
+int msm_is_sec_get_rear2_hw_param(struct cam_hw_param **hw_param)
+{
+	*hw_param = &cam_hwparam_collector.rear2_hwparam;
+	return 0;
+}
+
+int msm_is_sec_get_front2_hw_param(struct cam_hw_param **hw_param)
+{
+	*hw_param = &cam_hwparam_collector.front2_hwparam;
+	return 0;
+}
+
+int msm_is_sec_get_front3_hw_param(struct cam_hw_param **hw_param)
+{
+	*hw_param = &cam_hwparam_collector.front3_hwparam;
+	return 0;
+}
+
+int msm_is_sec_get_rear3_hw_param(struct cam_hw_param **hw_param)
+{
+	*hw_param = &cam_hwparam_collector.rear3_hwparam;
+	return 0;
+}
+#endif
+
+#if defined(CONFIG_CAMERA_SSM_I2C_ENV)
+void cam_sensor_ssm_i2c_read(uint32_t addr, uint32_t *data,
+	enum camera_sensor_i2c_type addr_type,
+	enum camera_sensor_i2c_type data_type)
+{
+	int rc = 0;
+
+	if (g_s_ctrl_ssm)
+	{
+		rc = camera_io_dev_read(&g_s_ctrl_ssm->io_master_info, addr,
+			data, addr_type, data_type);
+
+		if (rc < 0)
+			CAM_ERR(CAM_SENSOR, "Failed to read 0x%x", addr);
+
+		CAM_ERR(CAM_SENSOR, "[SSM_I2C] ssm_i2c_read, addr : 0x%x, data : 0x%x", addr, *data);
+	}
+	else
+	{
+		CAM_ERR(CAM_SENSOR, "ssm i2c is not ready!");
+	}
+}
+
+void cam_sensor_ssm_i2c_write(uint32_t addr, uint32_t data,
+	enum camera_sensor_i2c_type addr_type,
+	enum camera_sensor_i2c_type data_type)
+{
+	int rc = 0;
+
+	struct cam_sensor_i2c_reg_setting  i2c_reg_settings;
+	struct cam_sensor_i2c_reg_array    i2c_reg_array;
+
+	CAM_INFO(CAM_SENSOR, "[SSM_I2C] ssm_i2c_write, addr : 0x%x, data : 0x%x", addr, data);
+
+	if (g_s_ctrl_ssm)
+	{
+		i2c_reg_settings.addr_type = addr_type;
+		i2c_reg_settings.data_type = data_type;
+		i2c_reg_settings.size = 1;
+		i2c_reg_settings.delay = 0;
+		i2c_reg_array.reg_addr = addr;
+		i2c_reg_array.reg_data = data;
+		i2c_reg_array.delay = 0;
+		i2c_reg_array.data_mask = 0x0;
+		i2c_reg_settings.reg_setting = &i2c_reg_array;
+
+		rc = camera_io_dev_write(&g_s_ctrl_ssm->io_master_info,
+			&i2c_reg_settings);
+
+		if (rc < 0)
+			CAM_ERR(CAM_SENSOR, "Failed to i2c write");
+
+	}
+	else
+	{
+		CAM_ERR(CAM_SENSOR, "ssm i2c is not ready!");
+	}
+}
+#endif

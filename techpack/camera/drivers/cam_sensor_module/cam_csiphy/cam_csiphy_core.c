@@ -468,6 +468,10 @@ int32_t cam_cmd_buf_parser(struct csiphy_device *csiphy_dev,
 		cam_cmd_csiphy_info->secure_mode;
 	csiphy_dev->csiphy_info[index].mipi_flags =
 		cam_cmd_csiphy_info->mipi_flags;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	csiphy_dev->csiphy_info[index].shooting_mode =
+		cam_cmd_csiphy_info->shooting_mode;
+#endif
 
 	lane_assign = csiphy_dev->csiphy_info[index].lane_assign;
 	lane_cnt = csiphy_dev->csiphy_info[index].lane_cnt;

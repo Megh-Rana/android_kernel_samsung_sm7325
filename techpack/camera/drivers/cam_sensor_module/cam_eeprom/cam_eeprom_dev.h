@@ -32,6 +32,359 @@
 #define MSM_EEPROM_MEMORY_MAP_MAX_SIZE         80
 #define MSM_EEPROM_MAX_MEM_MAP_CNT             100
 #define MSM_EEPROM_MEM_MAP_PROPERTIES_CNT      8
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+
+#define OK 1
+#define CRASH 0
+
+#define SYSFS_FW_VER_SIZE                       40
+#define SYSFS_MODULE_INFO_SIZE                  96
+
+#define FROM_MODULE_FW_INFO_SIZE                11
+#define FROM_MTF_SIZE                           54
+#define FROM_MODULE_ID_SIZE                     10
+
+#define FROM_REAR_AF_CAL_SIZE                   10
+#define FROM_SENSOR_ID_SIZE                     16
+
+#define FROM_REAR_DUAL_CAL_SIZE                 2060
+#define FROM_FRONT_DUAL_CAL_SIZE                1024
+
+#define PAF_2PD_CAL_INFO_SIZE                   4096
+#define PAF_SPARSEPD_CAL_INFO_SIZE              2048
+#define PAF_CAL_ERR_CHECK_OFFSET                0x14
+
+#define CAMERA_CAL_CRC_WIDE                     0x1FFF
+#define FROM_REAR_HEADER_SIZE                   0x0200
+
+#define HW_INFO_MAX_SIZE                        (6)
+#define SW_INFO_MAX_SIZE                        (5)
+#define VENDOR_INFO_MAX_SIZE                    (2)
+#define PROCESS_INFO_MAX_SIZE                   (2)
+#define PROJECT_CAL_TYPE_MAX_SIZE               (20)
+
+#define MAKE_STRINGIZE(arg) #arg
+
+#define X_ENUMS                \
+	X(DEF_M_CORE_VER)          \
+	X(DEF_M_VER_HW)            \
+	X(DEF_M_VER_SW)            \
+	X(DEF_M_VER_ETC)           \
+	X(DEF_S_VER_HW)            \
+	X(DEF_M_CHK_VER)           \
+	X(SIZE_M_PAF_CAL)          \
+	X(SIZE_S_PAF_CAL)          \
+	X(SIZE_M_DUAL_CAL)         \
+	X(SIZE_S_DUAL_CAL)         \
+	X(SIZE_ONLY_M_CAL_CRC)     \
+	X(ADDR_M_HEADER)           \
+	X(ADDR_S_FW_VER)           \
+	X(ADDR_M_FW_VER)           \
+	X(ADDR_M_CALMAP_VER)       \
+	X(ADDR_M_DLL_VER)          \
+	X(ADDR_S_DLL_VER)          \
+	X(ADDR_M_MODULE_ID)        \
+	X(ADDR_M_SENSOR_ID)        \
+	X(ADDR_M_SENSOR_VER)       \
+	X(ADDR_S_SENSOR_ID)        \
+	X(ADDR_M0_MTF)             \
+	X(ADDR_M1_MTF)             \
+	X(ADDR_M2_MTF)             \
+	X(ADDR_S0_MTF)             \
+	X(ADDR_M0_LSC)             \
+	X(ADDR_M1_LSC)             \
+	X(ADDR_M2_LSC)             \
+	X(ADDR_M0_PAF)             \
+	X(ADDR_M0_BP)              \
+	X(ADDR_M0_PLC)             \
+	X(ADDR_M1_PAF)             \
+	X(ADDR_M1_BP)              \
+	X(ADDR_M1_PLC)             \
+	X(ADDR_M2_PAF)             \
+	X(ADDR_M2_BP)              \
+	X(ADDR_M2_PLC)             \
+	X(ADDR_M_AF)               \
+	X(ADDR_M0_MODULE_AWB)      \
+	X(ADDR_M1_MODULE_AWB)      \
+	X(ADDR_M2_MODULE_AWB)      \
+	X(ADDR_M0_AE)              \
+	X(ADDR_M1_AE)              \
+	X(ADDR_M2_AE)              \
+	X(ADDR_M_OIS)              \
+	X(ADDR_M_CAL_VER_WHEN_CAL) \
+	X(ADDR_M_DUAL_CAL)         \
+	X(ADDR_S_DUAL_CAL)         \
+	X(ADDR_M_ATC_CAL)          \
+	X(ADDR_S0_LSC)             \
+	X(ADDR_S0_PAF)             \
+	X(ADDR_S0_BP)              \
+	X(ADDR_S0_PLC)             \
+	X(ADDR_S0_AF)              \
+	X(ADDR_S0_MODULE_AWB)      \
+	X(ADDR_S0_AE)              \
+	X(ADDR_S_OIS)              \
+	X(ADDR_4PDC_CAL)           \
+	X(ADDR_TCLSC_CAL)          \
+	X(ADDR_SPDC_CAL)           \
+	X(ADDR_PDXTC_CAL)          \
+	X(ADDR_M_XTALK_CAL)        \
+	X(ADDR_TOFCAL_START)       \
+	X(ADDR_TOFCAL_SIZE)        \
+	X(ADDR_TOFCAL_UID)         \
+	X(ADDR_TOFCAL_RESULT)      \
+	X(ADDR_VALIDATION_500)     \
+	X(ADDR_VALIDATION_300)     \
+	X(ADDR_CUSTOM_FW_VER)      \
+	X(ADDR_CUSTOM_SENSOR_ID)
+
+typedef enum _ConfigNameInfoIdx {
+#define X(Enum)       Enum,
+    X_ENUMS
+#undef X
+	MAX_CONFIG_INFO_IDX
+} eConfigNameInfoIdx;
+
+static const char* ConfigInfoStrs[] =
+{
+#define X(String) MAKE_STRINGIZE(String),
+    X_ENUMS
+#undef X
+};
+
+typedef enum _DualTiltMode {
+	DUAL_TILT_NONE,
+	DUAL_TILT_REAR_WIDE,
+	DUAL_TILT_REAR_UW,
+	DUAL_TILT_REAR_TELE,
+	DUAL_TILT_FRONT,
+	DUAL_TILT_TOF_REAR ,
+	DUAL_TILT_TOF_REAR2,
+	DUAL_TILT_TOF_REAR3,
+	DUAL_TILT_TOF_FRONT,
+	DUAL_TILT_MAX
+} eDualTiltMode;
+
+#define MaximumCustomStringLength		(25)	//	should have the same value in chivendortag.h, camxpropertydefs.h
+
+typedef struct _cam_eeprom_configInfo_t {
+	uint32_t    isSet;
+	uint32_t    value;
+} ConfigInfo_t;
+
+typedef enum _MainOrSub {
+	MAIN_MODULE,
+	SUB_MODULE,
+} eMainSub;
+
+typedef struct _cam_eeprom_dual_tilt_t {
+	int x;
+	int y;
+	int z;
+	int sx;
+	int sy;
+	int range;
+	int max_err;
+	int avg_err;
+	int dll_ver;
+	char project_cal_type[PROJECT_CAL_TYPE_MAX_SIZE];
+} DualTilt_t;
+
+typedef struct _cam_eeprom_module_ver_t {
+	char *sensor_id;
+	char *sensor2_id;
+	char *module_id;
+
+	char phone_hw_info[HW_INFO_MAX_SIZE];
+	char phone_sw_info[SW_INFO_MAX_SIZE];
+	char phone_vendor_info[VENDOR_INFO_MAX_SIZE];
+	char phone_process_info[PROCESS_INFO_MAX_SIZE];
+
+	char module_fw_ver[FROM_MODULE_FW_INFO_SIZE+1];
+	char load_fw_ver[FROM_MODULE_FW_INFO_SIZE+1];
+	char phone_fw_ver[FROM_MODULE_FW_INFO_SIZE+1];
+
+	char *module_info;
+	char *cam_cal_ack;
+	char *cam_fw_ver;
+	char *cam_fw_full_ver;
+
+	char *fw_factory_ver;
+	char *fw_user_ver;
+
+	uint8_t *dual_cal;
+	DualTilt_t *DualTilt;
+} ModuleVer_t;
+
+typedef struct _cam_eeprom_module_info_t {
+	ModuleVer_t         mVer;
+	uint32_t            type;
+	uint8_t             mapVer;
+	eMainSub            M_or_S;
+	char                typeStr[FROM_MODULE_FW_INFO_SIZE];
+} ModuleInfo_t;
+
+typedef enum _AfOffsetIdx {
+	AF_CAL_NEAR_IDX = 0,
+	AF_CAL_FAR_IDX,
+	AF_CAL_M1_IDX,
+	AF_CAL_M2_IDX,
+	AF_CAL_M3_IDX,
+	AF_CAL_M4_IDX,
+	AF_CAL_M5_IDX,
+	AF_CAL_M6_IDX,
+	AF_CAL_M7_IDX,
+	AF_CAL_M8_IDX,
+	AF_CAL_IDX_MAX
+} eAfOffsetIdx;
+
+typedef struct _cam_eeprom_af_idx_t {
+	eAfOffsetIdx idx;
+	uint32_t     offset;
+} AfIdx_t;
+
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ)
+#define AF_CAL_NEAR_OFFSET_FROM_AF                  0x000C
+#define AF_CAL_FAR_OFFSET_FROM_AF                   0x0010
+#define AF_CAL_M1_OFFSET_FROM_AF                    0x0004
+#define AF_CAL_M2_OFFSET_FROM_AF                    0x0008
+#else
+#define AF_CAL_NEAR_OFFSET_FROM_AF                  0x0010
+#define AF_CAL_FAR_OFFSET_FROM_AF                   0x0004
+#define AF_CAL_M1_OFFSET_FROM_AF                    0x0008
+#define AF_CAL_M2_OFFSET_FROM_AF                    0x000C
+#endif
+
+#define PAF_OFFSET_CAL_ERR_CHECK                    (0x0014)
+#define PAF_MID_SIZE                                936
+#define PAF_MID_OFFSET                              (0x0730)
+
+#define PAF_FAR_SIZE                                234
+#define PAF_FAR_OFFSET                              (0x0CD0)
+
+#define TOFCAL_START_ADDR                           0x0100
+#define TOFCAL_END_ADDR                             0x11A3
+#define TOFCAL_TOTAL_SIZE	                        (TOFCAL_END_ADDR - TOFCAL_START_ADDR + 1)
+#define TOFCAL_SIZE                                 (4096 - 1)
+#define TOFCAL_EXTRA_SIZE                           (TOFCAL_TOTAL_SIZE - TOFCAL_SIZE)
+#define TOFCAL_UID_ADDR                             0x11A4
+#define TOFCAL_UID                                  (TOFCAL_UID_ADDR + 0x0000)
+#define TOFCAL_RESULT_ADDR                          0x00CA
+
+#define REAR_TOF_DUAL_CAL_SIZE                      (0x08FC)
+#define FRONT_TOF_DUAL_CAL_SIZE                     (0x0800)
+
+/*************************************************************************************************/
+#if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
+#define OIS_XYGG_SIZE                               8
+#define OIS_CENTER_SHIFT_SIZE                       4
+#define OIS_XYSR_SIZE                               4
+#define OIS_CROSSTALK_SIZE                          4
+#define OIS_XYGG_START_OFFSET                       0x10
+#define OIS_CROSSTALK_START_OFFSET                  0x1C
+#define OIS_CAL_MARK_START_OFFSET                   0x30
+#define OIS_XYSR_START_OFFSET                       0x38
+#if defined(CONFIG_SAMSUNG_REAR_TRIPLE)
+#define WIDE_OIS_CENTER_SHIFT_START_OFFSET          0x2AE
+#define TELE_OIS_CENTER_SHIFT_START_OFFSET          0x2AA
+#endif
+#endif
+
+#define MAX_AF_CAL_STR_SIZE                         256
+
+extern char rear_af_cal_str[MAX_AF_CAL_STR_SIZE];
+extern char rear_sensor_id[FROM_SENSOR_ID_SIZE + 1];
+
+extern char rear_paf_cal_data_far[PAF_2PD_CAL_INFO_SIZE];
+extern char rear_paf_cal_data_mid[PAF_2PD_CAL_INFO_SIZE];
+extern uint32_t paf_err_data_result;
+extern char rear_f2_paf_cal_data_far[PAF_2PD_CAL_INFO_SIZE];
+extern char rear_f2_paf_cal_data_mid[PAF_2PD_CAL_INFO_SIZE];
+extern uint32_t f2_paf_err_data_result;
+
+extern uint8_t rear_module_id[FROM_MODULE_ID_SIZE + 1];
+extern char rear_mtf_exif[FROM_MTF_SIZE + 1];
+extern char rear_mtf2_exif[FROM_MTF_SIZE + 1];
+
+#if defined(CONFIG_SAMSUNG_REAR_TRIPLE)
+extern uint8_t rear3_dual_cal[FROM_REAR_DUAL_CAL_SIZE + 1];
+extern char rear3_af_cal_str[MAX_AF_CAL_STR_SIZE];
+
+extern char rear3_mtf_exif[FROM_MTF_SIZE + 1];
+extern char rear3_fw_ver[SYSFS_FW_VER_SIZE];
+extern char rear3_fw_full_ver[SYSFS_FW_VER_SIZE];
+extern uint8_t rear3_module_id[FROM_MODULE_ID_SIZE + 1];
+extern char module3_info[SYSFS_MODULE_INFO_SIZE];
+
+extern char rear3_sensor_id[FROM_SENSOR_ID_SIZE + 1];
+extern DualTilt_t rear3_dual;
+#endif
+
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ)
+extern char rear3_fw_factory_ver[SYSFS_FW_VER_SIZE];
+extern char rear3_fw_user_ver[SYSFS_FW_VER_SIZE];
+#endif
+
+#if defined(CONFIG_SAMSUNG_REAR_QUADRA)
+extern char rear4_af_cal_str[MAX_AF_CAL_STR_SIZE];
+extern uint32_t rear4_paf_err_data_result;
+
+extern char rear4_mtf_exif[FROM_MTF_SIZE + 1];
+extern char rear4_fw_ver[SYSFS_FW_VER_SIZE];
+extern char rear4_fw_full_ver[SYSFS_FW_VER_SIZE];
+extern uint8_t rear4_module_id[FROM_MODULE_ID_SIZE + 1];
+extern char module4_info[SYSFS_MODULE_INFO_SIZE];
+extern char rear4_fw_factory_ver[SYSFS_FW_VER_SIZE];
+extern char rear4_fw_user_ver[SYSFS_FW_VER_SIZE];
+extern char rear4_sensor_id[FROM_SENSOR_ID_SIZE + 1];
+extern DualTilt_t rear4_dual;
+#endif
+
+extern char rear_fw_ver[SYSFS_FW_VER_SIZE];
+extern char rear_fw_full_ver[SYSFS_FW_VER_SIZE];
+extern char rear_fw_factory_ver[SYSFS_FW_VER_SIZE];
+extern char rear_fw_user_ver[SYSFS_FW_VER_SIZE];
+extern char cal_crc[SYSFS_FW_VER_SIZE];
+#if defined(CONFIG_SAMSUNG_REAR_DUAL)
+extern uint8_t rear2_dual_cal[FROM_REAR_DUAL_CAL_SIZE + 1];
+
+extern char module2_info[SYSFS_MODULE_INFO_SIZE];
+extern char rear2_sensor_id[FROM_SENSOR_ID_SIZE + 1];
+extern uint8_t rear2_module_id[FROM_MODULE_ID_SIZE + 1];
+extern char rear2_mtf_exif[FROM_MTF_SIZE + 1];
+extern char rear2_fw_ver[SYSFS_FW_VER_SIZE];
+extern char rear2_fw_full_ver[SYSFS_FW_VER_SIZE];
+extern char rear2_fw_factory_ver[SYSFS_FW_VER_SIZE];
+extern char rear2_fw_user_ver[SYSFS_FW_VER_SIZE];
+
+extern DualTilt_t rear2_dual;
+
+extern uint32_t rear3_paf_err_data_result;
+#endif
+
+extern char front_af_cal_str[MAX_AF_CAL_STR_SIZE];
+extern uint32_t front_paf_err_data_result;
+
+extern char module_info[SYSFS_MODULE_INFO_SIZE];
+
+/* phone fw info */
+extern uint32_t CAMERA_NORMAL_CAL_CRC;
+
+extern uint32_t front_af_cal_pan;
+extern uint32_t front_af_cal_macro;
+
+extern char front_sensor_id[FROM_SENSOR_ID_SIZE + 1];
+extern uint8_t front_module_id[FROM_MODULE_ID_SIZE + 1];
+extern char front_mtf_exif[FROM_MTF_SIZE + 1];
+
+extern char front_cam_fw_ver[SYSFS_FW_VER_SIZE];
+extern char front_cam_fw_full_ver[SYSFS_FW_VER_SIZE];
+extern char front_cam_fw_user_ver[SYSFS_FW_VER_SIZE];
+extern char front_cam_fw_factory_ver[SYSFS_FW_VER_SIZE];
+
+extern char front_module_info[SYSFS_MODULE_INFO_SIZE];
+
+
+#endif
 
 enum cam_eeprom_state {
 	CAM_EEPROM_INIT,
@@ -87,6 +440,9 @@ struct cam_eeprom_memory_block_t {
 	uint32_t num_map;
 	uint8_t *mapdata;
 	uint32_t num_data;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	uint32_t is_supported;
+#endif
 };
 
 /**
@@ -190,7 +546,18 @@ struct cam_eeprom_ctrl_t {
 	uint16_t is_multimodule_mode;
 	struct i2c_settings_array wr_settings;
 	struct eebin_info eebin_info;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	uint32_t is_supported;
 };
+
+typedef enum{
+	EEPROM_FW_VER = 1,
+	PHONE_FW_VER,
+	LOAD_FW_VER
+} cam_eeprom_fw_version_idx;
+#else
+};
+#endif
 
 int32_t cam_eeprom_update_i2c_info(struct cam_eeprom_ctrl_t *e_ctrl,
 	struct cam_eeprom_i2c_info_t *i2c_info);

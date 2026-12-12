@@ -50,6 +50,10 @@ int cam_actuator_driver_i2c_remove_common(struct i2c_client *client)
 	return rc;
 }
 
+#if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
+struct cam_actuator_ctrl_t *g_a_ctrls[SEC_SENSOR_ID_MAX];
+#endif
+
 static int cam_actuator_subdev_close_internal(struct v4l2_subdev *sd,
 	struct v4l2_subdev_fh *fh)
 {
@@ -193,7 +197,11 @@ static int cam_actuator_init_subdev(struct cam_actuator_ctrl_t *a_ctrl)
 		 CAM_SD_CLOSE_MEDIUM_PRIORITY;
 
 	rc = cam_register_subdev(&(a_ctrl->v4l2_dev_str));
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	if ((rc < 0) && (rc != -EPROBE_DEFER))
+#else
 	if (rc)
+#endif
 		CAM_ERR(CAM_ACTUATOR,
 			"Fail with cam_register_subdev rc: %d", rc);
 
@@ -300,11 +308,14 @@ static int32_t cam_actuator_driver_i2c_probe(struct i2c_client *client,
 	struct cam_hw_soc_info          *soc_info = NULL;
 	struct cam_actuator_soc_private *soc_private = NULL;
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+#else
 	if (client == NULL || id == NULL) {
 		CAM_ERR(CAM_ACTUATOR, "Invalid Args client: %pK id: %pK",
 			client, id);
 		return -EINVAL;
 	}
+#endif
 
 	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C)) {
 		CAM_ERR(CAM_ACTUATOR, "%s :: i2c_check_functionality failed",
@@ -371,6 +382,12 @@ static int32_t cam_actuator_driver_i2c_probe(struct i2c_client *client,
 		cam_actuator_apply_request;
 	a_ctrl->last_flush_req = 0;
 	a_ctrl->cam_act_state = CAM_ACTUATOR_INIT;
+
+
+#if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
+	if (a_ctrl->soc_info.index < SEC_SENSOR_ID_MAX)
+		g_a_ctrls[a_ctrl->soc_info.index] = a_ctrl;
+#endif
 
 	return rc;
 
@@ -448,6 +465,14 @@ static int cam_actuator_component_bind(struct device *dev,
 	if (rc)
 		goto free_mem;
 
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+	if (soc_private->i2c_info.slave_addr != 0)
+		a_ctrl->io_master_info.cci_client->sid =
+			soc_private->i2c_info.slave_addr >> 1;
+	a_ctrl->io_master_info.cci_client->cci_i2c_master =
+		a_ctrl->cci_i2c_master;
+
+#endif
 	a_ctrl->bridge_intf.device_hdl = -1;
 	a_ctrl->bridge_intf.link_hdl = -1;
 	a_ctrl->bridge_intf.ops.get_dev_info =
@@ -463,6 +488,11 @@ static int cam_actuator_component_bind(struct device *dev,
 	platform_set_drvdata(pdev, a_ctrl);
 	a_ctrl->cam_act_state = CAM_ACTUATOR_INIT;
 	CAM_DBG(CAM_ACTUATOR, "Component bound successfully");
+
+#if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
+	if (a_ctrl->soc_info.index < SEC_SENSOR_ID_MAX)
+		g_a_ctrls[a_ctrl->soc_info.index] = a_ctrl;
+#endif
 
 	return rc;
 

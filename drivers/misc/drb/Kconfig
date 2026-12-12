@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config DEV_RIL_BRIDGE
+	tristate "Samsung device to RIL bridge"
+	depends on MACH_SAMSUNG
+	help
+	  The /dev/drb character device through which the Samsung RIL
+	  exchanges SIPC formatted messages with kernel drivers, for example
+	  the CP channel information display and camera drivers use to
+	  avoid RF interference with their MIPI clocks.

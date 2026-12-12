@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config SWITCH
+	tristate "Samsung switch class"
+	depends on MACH_SAMSUNG
+	help
+	  switch_class: the Android switch class used by the SM7325 Galaxy
+	  devices, ported from their msm-5.4 kernel. Drivers register named
+	  switches whose state userspace reads from
+	  /sys/class/switch/<name>/state and gets as uevents; the MUIC and
+	  PDIC drivers report dock and accessory states through it.
+
+config VBUS_NOTIFIER
+	tristate "Samsung VBUS notifier"
+	depends on MACH_SAMSUNG
+	help
+	  vbus_notifier: the VBUS presence notifier chain of the SM7325
+	  Galaxy devices, ported from their msm-5.4 kernel. The Type-C and
+	  MUIC drivers report VBUS changes through it and the battery,
+	  USB and touchscreen drivers listen with vbus_notifier_register().
+
+config USE_MUIC
+	bool "Samsung MUIC support"
+	depends on MACH_SAMSUNG_SM7325 && I2C
+	help
+	  Enable the Samsung micro USB interface controller (MUIC)
+	  framework options used by the SM7325 Galaxy devices.
+
+config MUIC_NOTIFIER
+	tristate "Samsung MUIC notifier"
+	depends on USE_MUIC && DRV_SAMSUNG
+	depends on SWITCH || !SWITCH
+	depends on USB_NOTIFY_LAYER || !USB_NOTIFY_LAYER
+	help
+	  common_muic: the Samsung MUIC core and attached device notifier of
+	  the SM7325 Galaxy devices, ported from their msm-5.4 kernel. It
+	  reports the attached cable type to the battery, USB and Type-C
+	  drivers, creates the /sys/class/sec/switch and /sys/class/sec/muic
+	  devices and the dock and uart3 switches in /sys/class/switch that
+	  the Samsung framework and factory tools use.
+
+config MUIC_HV
+	bool "Samsung MUIC high voltage charger support"
+	depends on USE_MUIC
+	help
+	  Detect Samsung AFC and Qualcomm QC 2.0 high voltage chargers in
+	  the MUIC and report them as 9 V cable types.
+
+config MUIC_SUPPORT_PDIC
+	bool "Samsung MUIC with a Type-C PD controller"
+	depends on USE_MUIC && PDIC_NOTIFIER
+	help
+	  Let the MUIC driver follow the Type-C attach, water and rid
+	  events of the PD controller instead of detecting cables on its
+	  own.
+
+config HICCUP_CHARGER
+	bool "Samsung hiccup mode for wet connectors"
+	depends on USE_MUIC
+	help
+	  Support hiccup mode, in which the charger keeps VBUS cycling
+	  when water is detected in the Type-C connector, controlled from
+	  /sys/class/sec/switch/hiccup and the battery driver.
+
+config MUIC_SM5714
+	tristate "Silicon Mitus SM5714 MUIC"
+	depends on USE_MUIC && MFD_SM5714 && MUIC_NOTIFIER
+	depends on IF_CB_MANAGER || !IF_CB_MANAGER
+	depends on PDIC_NOTIFIER || !PDIC_NOTIFIER
+	depends on USB_NOTIFY_LAYER || !USB_NOTIFY_LAYER
+	depends on USB_TYPEC_MANAGER_NOTIFIER || !USB_TYPEC_MANAGER_NOTIFIER
+	depends on VBUS_NOTIFIER || !VBUS_NOTIFIER
+	help
+	  muic_sm5714: the MUIC of the SM5714 interface PMIC on the SM7325
+	  Galaxy devices, ported from their msm-5.4 kernel. It detects USB,
+	  charger, AFC and JIG cables, switches the USB and UART paths,
+	  reports the attached device through the MUIC notifier and offers
+	  attached_dev, usb_sel, uart_sel, adc, afc_disable, hiccup, ... in
+	  /sys/class/sec/switch.
+
+config MUIC_BCD_RESCAN
+	bool "SM5714 MUIC BC1.2 rescan"
+	depends on MUIC_SM5714
+	help
+	  Retry BC1.2 charger detection on the SM5714 MUIC when the first
+	  detection ends with an unknown or timed out result.

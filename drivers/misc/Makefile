@@ -80,3 +80,4 @@ obj-$(CONFIG_GPIO_TESTING_MODE)	+= gpio-testing-mode.o
 obj-$(CONFIG_MI_MEMORY_SYSFS)	+= mi_memory.o
 obj-$(CONFIG_DEBUG_POWER_MI)	+= mi_power_debug.o
 obj-$(CONFIG_DEV_RIL_BRIDGE)	+= drb/
+obj-$(CONFIG_MACH_SAMSUNG)	+= samsung/

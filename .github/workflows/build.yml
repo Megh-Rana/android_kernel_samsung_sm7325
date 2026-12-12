@@ -628,7 +628,8 @@ jobs:
           depmod -b "$STAGE/flat" "$REL"
 
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/gen_vendor_boot_modules.py \
-            --dir "$FLAT" --out "$SEL" --builtin "$MODLIB/modules.builtin"
+            --dir "$FLAT" --out "$SEL" --builtin "$MODLIB/modules.builtin" \
+            --config out/.config
           cp -f "$MODLIB/modules.builtin" "$MODLIB/modules.builtin.modinfo" \
             "$MODLIB/modules.order" "$SEL/" 2>/dev/null || true
           depmod -b "$STAGE/sel" "$REL"

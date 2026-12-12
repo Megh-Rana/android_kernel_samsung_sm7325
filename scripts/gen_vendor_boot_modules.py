@@ -41,12 +41,22 @@ REQUIRED_MODULES = [
     "pinctrl-msm", "pinctrl-yupik", "clk-qcom", "clk-rpmh", "dispcc-sc7280",
     "qcom_rpmh", "rpmh-regulator", "qcom-pdc", "arm_smmu", "spmi-pmic-arb",
     "qcom-spmi-pmic", "msm_drm", "socinfo", "qcom-pon", "pm8941-pwrkey",
-    "spi-msm-geni", "i2c-msm-geni", "xiaomi_touch", "goodix_core",
-    "focaltech_touch", "dwc3-msm", "phy-msm-ssusb-qmp", "phy-msm-snps-hs",
-    "adsp_loader_dlkm", "cdsp-loader", "qti_pmic_glink",
-    "qti_battery_charger_main", "qcom-dcvs", "bwmon", "videocc-sc7280",
-    "qnoc-yupik", "msm-vidc", "qrtr", "ion_core", "msm_ion_heaps",
+    "spi-msm-geni", "i2c-msm-geni", "dwc3-msm", "phy-msm-ssusb-qmp",
+    "phy-msm-snps-hs", "adsp_loader_dlkm", "cdsp-loader", "qcom-dcvs", "bwmon",
+    "videocc-sc7280", "qnoc-yupik", "msm-vidc", "qrtr", "ion_core",
+    "msm_ion_heaps",
 ]
+
+BOARD_REQUIRED_MODULES = {
+    "CONFIG_MACH_XIAOMI_TAOYAO": [
+        "xiaomi_touch", "goodix_core", "focaltech_touch", "qti_pmic_glink",
+        "qti_battery_charger_main",
+    ],
+    "CONFIG_MACH_SAMSUNG_A52SXQ": [
+        "stm_ts", "mfd_sm5714", "muic_sm5714", "pdic_sm5714", "sm5714-charger",
+        "sm5714_fuelgauge", "sec-battery", "usb_notifier_qcom",
+    ],
+}
 
 # QMI clients open AF_QIPCRTR sockets dynamically via sock_create_kern(), so
 # depmod sees no symbol dependency on qrtr.ko. Ensure qrtr.ko (and its
@@ -90,6 +100,22 @@ def matches_any(mod, patterns):
     c = canon(mod)
     return any(fnmatch.fnmatch(mod, pat) or fnmatch.fnmatch(c, canon(pat))
                for pat in patterns)
+
+
+def board_required_modules(config_path):
+    if not config_path:
+        return []
+    enabled = set()
+    with open(config_path) as fh:
+        for line in fh:
+            sym, sep, val = line.strip().partition("=")
+            if sep and val == "y":
+                enabled.add(sym)
+    required = []
+    for sym, mods in BOARD_REQUIRED_MODULES.items():
+        if sym in enabled:
+            required.extend(mods)
+    return required
 
 
 def parse_dep(dep_path):
@@ -187,6 +213,7 @@ def main():
     ap.add_argument("--dir", required=True, help="Flat depmod module directory")
     ap.add_argument("--out", required=True, help="Output directory for selected modules")
     ap.add_argument("--builtin", help="Optional modules.builtin file")
+    ap.add_argument("--config", help="Optional kernel .config selecting the board's required modules")
     args = ap.parse_args()
 
     deps = parse_dep(os.path.join(args.dir, "modules.dep"))
@@ -270,7 +297,8 @@ def main():
             builtins = {canon(line.strip()) for line in fh if line.strip()}
 
     kept_canon = {canon(ko) for ko in autoload} | builtins
-    missing_req = [r for r in REQUIRED_MODULES if canon(r) not in kept_canon]
+    required = REQUIRED_MODULES + board_required_modules(args.config)
+    missing_req = [r for r in required if canon(r) not in kept_canon]
     if missing_req:
         sys.exit("Missing required first-stage modules: " + ", ".join(missing_req))
 

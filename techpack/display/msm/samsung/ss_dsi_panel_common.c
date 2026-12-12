@@ -674,7 +674,6 @@ static int get_window_color(char *color)
 
 	return true;
 }
-EXPORT_SYMBOL(get_window_color);
 __setup("window_color=", get_window_color);
 
 static int ss_is_recovery_check(char *str)
@@ -692,7 +691,6 @@ static int ss_is_recovery_check(char *str)
 	LCD_INFO(vdd, "vdd->is_recovery_mode = %d\n", vdd->is_recovery_mode);
 	return true;
 }
-EXPORT_SYMBOL(ss_is_recovery_check);
 __setup("androidboot.boot_recovery=", ss_is_recovery_check);
 void ss_event_frame_update_pre(struct samsung_display_driver_data *vdd)
 {

@@ -34,7 +34,6 @@ static void dpui_logging_notify(unsigned long val, enum dpui_type type, void *v)
 	else
 		blocking_notifier_call_chain(&dpui_notifier_list, val, v);
 }
-EXPORT_SYMBOL_GPL(dpui_logging_notify);
 
 /**
  *	dpui_logging_register - register a client notifier

@@ -2,7 +2,8 @@
 config SPECTRA_CAMERA
 	tristate "Camera driver"
 	depends on m && MEDIA_CONTROLLER && VIDEO_V4L2_SUBDEV_API && INTERCONNECT_QCOM
-	depends on QCOM_SCM && QCOM_SOCINFO && QCOM_IOMMU_UTIL && ION_MSM_HEAPS && LEDS_QTI_FLASH
+	depends on QCOM_SCM && QCOM_SOCINFO && QCOM_IOMMU_UTIL && ION_MSM_HEAPS
+	depends on LEDS_QTI_FLASH || !LEDS_QTI_FLASH
 	help
 	  camera.ko: the camera request manager, sync, memory manager, CPAS,
 	  CDM, ISP, ICP, JPEG, LRME and the sensor modules (CCI, CSIPHY,

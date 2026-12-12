@@ -63,6 +63,55 @@
 	status = "disabled";
 };
 
+&aliases {
+	i2c18 = "/soc/qcom,qupv3_0_geni_se@9c0000/i2c@984000";
+};
+
+&tlmm {
+	tas25xx_gpio_default: tas25xx_gpio_default {
+		mux {
+			pins = "gpio55", "gpio63";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio55", "gpio63";
+			bias-disable;
+		};
+	};
+};
+
+&qupv3_se1_i2c {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "ok";
+
+	tas256x: tas256x@4c {
+		compatible = "ti, tas256x";
+		reg = <0x4c>;
+		#sound-dai-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&tas25xx_gpio_default>;
+		ti,reset-gpio = <&tlmm 63 0>;
+		ti,irq-gpio = <&tlmm 55 0>;
+		ti,left-channel = <0x4d>;
+		ti,right-channel = <0x4c>;
+		ti,channels = <2>;
+		ti,iv-width = <8>;
+		ti,vbat-mon = <1>;
+		ti,port_id = <0x1016>;
+		ti,module_id_rx = <0x1000fc00>;
+		ti,module_id_tx = <0x1000fd00>;
+	};
+};
+
+&soc {
+	sec-audio-sysfs {
+		compatible = "samsung,audio-sysfs";
+		audio,num-amp = <2>;
+	};
+};
+
 &q6core {
 	cdc_quin_mi2s_gpios: msm_cdc_pinctrl_quin {
 		compatible = "qcom,msm-cdc-pinctrl";

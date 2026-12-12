@@ -72,6 +72,19 @@ config LEDS_QTI_FLASH
 	  To compile this driver as a module, choose M here: the
 	  module will be called leds-qti-flash.
 
+config LEDS_SM5714
+	tristate "Flash LED support for the SM5714"
+	depends on MFD_SM5714 && CHARGER_SM5714 && MUIC_SM5714 && PDIC_SM5714
+	depends on GPIOLIB && OF
+	help
+	  This driver supports the flash and torch LED of the Silicon
+	  Mitus SM5714 interface PMIC, driven by the Qualcomm camera
+	  flash driver and the camera class flash attribute on Samsung
+	  SM7325 devices.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called leds-sm5714-fled.
+
 config LEDS_88PM860X
 	tristate "LED Support for Marvell 88PM860x PMIC"
 	depends on LEDS_CLASS

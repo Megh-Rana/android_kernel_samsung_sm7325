@@ -83,6 +83,7 @@ obj-$(CONFIG_LEDS_QTI_FLASH)		+= leds-qti-flash.o
 CFLAGS_leds-qti-flash.o			:= -I$(srctree)
 obj-$(CONFIG_LEDS_REGULATOR)		+= leds-regulator.o
 obj-$(CONFIG_LEDS_SC27XX_BLTC)		+= leds-sc27xx-bltc.o
+obj-$(CONFIG_LEDS_SM5714)		+= leds-sm5714-fled.o
 obj-$(CONFIG_LEDS_SUN50I_A100)		+= leds-sun50i-a100.o
 obj-$(CONFIG_LEDS_SUNFIRE)		+= leds-sunfire.o
 obj-$(CONFIG_LEDS_SYSCON)		+= leds-syscon.o

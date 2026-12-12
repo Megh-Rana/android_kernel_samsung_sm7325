@@ -14,6 +14,8 @@
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 
+struct gpio_desc;
+
 #define MFD_DEV_NAME "sm5714"
 
 struct sm5714_platform_data {
@@ -71,6 +73,8 @@ struct sm5714_fled_data {
 
 	struct sm5714_fled_platform_data *pdata;
 	struct device *rear_fled_dev;
+	struct gpio_desc *fen_gpio;
+	struct gpio_desc *men_gpio;
 
 	int vbus_voltage;
 	u8 torch_on_cnt;
@@ -79,6 +83,8 @@ struct sm5714_fled_data {
 };
 
 extern int32_t sm5714_fled_mode_ctrl(int state, uint32_t brightness);
+extern ssize_t sm5714_store(const char *buf);
+extern ssize_t sm5714_show(char *buf);
 
 #endif /* __SM5714_H__ */
 

@@ -397,6 +397,17 @@
 		pinctrl-0 = <&if_pmic_irq>;
 		sm5714,irq-gpio = <&tlmm 54 0>;
 		sm5714,wakeup;
+
+		sm5714-fled {
+			compatible = "siliconmitus,sm5714-fled";
+			flash-en-gpio = <&tlmm 96 0>;
+			torch-en-gpio = <&tlmm 97 0>;
+			flash-brightness = <15>;
+			preflash-brightness = <7>;
+			torch-brightness = <7>;
+			factory_current = <0>;
+			timeout = <255>;
+		};
 	};
 
 	pca9468_charger: pca9468@57 {

@@ -18,6 +18,15 @@ config ICNSS2_XIAOMI_BDF
 	  firmware reports no WLAN board ID and ships Xiaomi named board
 	  data files only.
 
+config SEC_SS_CNSS_FEATURE_SYSFS
+	bool "Samsung /sys/wifi interface"
+	depends on ICNSS2 && MACH_SAMSUNG
+	help
+	  Create the /sys/wifi attributes Samsung's macloader uses to
+	  provision the WLAN MAC address, select the antenna specific board
+	  data file and set the power save mode, and report the WLAN driver
+	  state and version, as on Samsung SM7325 devices.
+
 config ICNSS2_DEBUG
 	bool "ICNSS2 Platform Driver Debug Support"
 	depends on ICNSS2

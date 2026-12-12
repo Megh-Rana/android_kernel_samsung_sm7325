@@ -63,6 +63,7 @@
 #include "debug.h"
 #include "power.h"
 #include "genl.h"
+#include "sec_wifi_sysfs.h"
 
 #define MAX_PROP_SIZE			32
 #define NUM_LOG_PAGES			10
@@ -1282,6 +1283,8 @@ static int icnss_driver_event_server_arrive(struct icnss_priv *priv,
 
 	if (!priv)
 		return -ENODEV;
+
+	sec_wifi_wait_macloader();
 
 	set_bit(ICNSS_WLFW_EXISTS, &priv->state);
 	clear_bit(ICNSS_FW_DOWN, &priv->state);
@@ -6895,6 +6898,8 @@ static int icnss_probe(struct platform_device *pdev)
 
 	icnss_sysfs_create(priv);
 
+	sec_create_wifi_sysfs(priv);
+
 	ret = device_init_wakeup(&priv->pdev->dev, true);
 	if (ret)
 		icnss_pr_err("Failed to init platform device wakeup source, err = %d\n",
@@ -7029,6 +7034,7 @@ static void icnss_remove(struct platform_device *pdev)
 
 	icnss_unregister_power_supply_notifier(penv);
 
+	sec_remove_wifi_sysfs(priv);
 	icnss_sysfs_destroy(priv);
 
 	complete_all(&priv->unblock_shutdown);

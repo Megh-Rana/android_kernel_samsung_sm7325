@@ -289,4 +289,7 @@ extern struct kobject *icnss_get_wifi_kobj(struct device *dev);
 extern bool icnss_get_fw_cap(struct device *dev, enum icnss_fw_caps fw_cap);
 extern int icnss_get_iova_info(struct device *dev, u64 *addr, u64 *size);
 extern int icnss_set_vendor_wonder_priv_data(const void *priv_data);
+extern int cnss_sysfs_get_pm_info(void);
+extern void cnss_sysfs_update_driver_status(int32_t new_status, void *version,
+					    void *softap);
 #endif /* _ICNSS_WLAN_H_ */

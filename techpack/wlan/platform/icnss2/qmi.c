@@ -33,6 +33,7 @@
 #include <soc/qcom/of_common.h>
 #include "wlan_firmware_service_v01.h"
 #include "main.h"
+#include "sec_wifi_sysfs.h"
 #include "qmi.h"
 #include "debug.h"
 #include "genl.h"
@@ -1195,6 +1196,13 @@ static const char *icnss_xiaomi_elf_bdf_name(const struct icnss_xiaomi_bdf *bdf)
 }
 #endif
 
+static bool icnss_sec_ant_bdf(void)
+{
+	int ant = sec_wifi_ant_info();
+
+	return ant == 1 || ant == 2 || ant == 10;
+}
+
 static int icnss_get_bdf_file_name(struct icnss_priv *priv,
 				   u32 bdf_type, char *filename,
 				   u32 filename_len)
@@ -1216,10 +1224,18 @@ static int icnss_get_bdf_file_name(struct icnss_priv *priv,
 					     xiaomi_bdf->project,
 					     icnss_xiaomi_region(),
 					     filename_tmp);
+			} else if (icnss_sec_ant_bdf()) {
+				snprintf(filename_tmp, sizeof(filename_tmp),
+					 ELF_BDF_FILE_NAME "%d",
+					 sec_wifi_ant_info());
 			} else {
 				snprintf(filename_tmp, sizeof(filename_tmp),
 					 ELF_BDF_FILE_NAME);
 			}
+		} else if (priv->board_id < 0xFF && icnss_sec_ant_bdf()) {
+			snprintf(filename_tmp, sizeof(filename_tmp),
+				 ELF_BDF_FILE_NAME_PREFIX "%02x%d",
+				 priv->board_id, sec_wifi_ant_info());
 		} else if (priv->board_id < 0xFF) {
 			snprintf(filename_tmp, sizeof(filename_tmp),
 				 ELF_BDF_FILE_NAME_PREFIX "%02x",

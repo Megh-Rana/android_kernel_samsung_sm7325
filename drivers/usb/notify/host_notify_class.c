@@ -53,7 +53,7 @@ static ssize_t mode_show(
 		break;
 	}
 
-	return snprintf(buf, sizeof(mode)+1, "%s\n", mode);
+	return sysfs_emit(buf, "%s\n", mode);
 }
 
 static ssize_t mode_store(
@@ -113,7 +113,7 @@ static ssize_t booster_show(struct device *dev, struct device_attribute *attr,
 	}
 
 	pr_info("host_notify: read booster %s\n", booster);
-	return snprintf(buf,  sizeof(booster)+1, "%s\n", booster);
+	return sysfs_emit(buf, "%s\n", booster);
 }
 
 static ssize_t booster_store(

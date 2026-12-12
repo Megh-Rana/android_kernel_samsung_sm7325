@@ -309,7 +309,7 @@ static ssize_t support_show(struct device *dev,
 		support = "ALL";
 
 	pr_info("read support %s\n", support);
-	return snprintf(buf,  sizeof(support)+1, "%s\n", support);
+	return sysfs_emit(buf, "%s\n", support);
 }
 
 static ssize_t otg_speed_show(struct device *dev,
@@ -344,7 +344,7 @@ static ssize_t otg_speed_show(struct device *dev,
 		break;
 	}
 	pr_info("%s : read otg speed %s\n", __func__, speed);
-	return snprintf(buf,  sizeof(speed)+1, "%s\n", speed);
+	return sysfs_emit(buf, "%s\n", speed);
 }
 
 static ssize_t gadget_speed_show(struct device *dev,

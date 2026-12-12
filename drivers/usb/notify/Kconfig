@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config USB_NOTIFY_LAYER
+	tristate "Samsung USB notify layer"
+	depends on MACH_SAMSUNG && USB
+	help
+	  usb_notify_layer: the Samsung USB notify layer of the SM7325 Galaxy
+	  devices, ported from their msm-5.4 kernel. It collects cable, OTG,
+	  VBUS and dock events from the Type-C and MUIC drivers, drives the
+	  OTG VBUS supply and the USB role through the board's usb_notifier,
+	  and offers /sys/class/usb_notify/usb_control (disable,
+	  usb_data_enabled, whitelist_for_mdm, usb_hw_param, ...) to the
+	  Samsung USB HAL and framework.
+
+config USB_NOTIFIER
+	tristate "Samsung USB notifier for Qualcomm DWC3"
+	depends on USB_NOTIFY_LAYER && OF && USB_ROLE_SWITCH
+	depends on PDIC_NOTIFIER || !PDIC_NOTIFIER
+	depends on MUIC_NOTIFIER || !MUIC_NOTIFIER
+	depends on USB_TYPEC_MANAGER_NOTIFIER || !USB_TYPEC_MANAGER_NOTIFIER
+	depends on VBUS_NOTIFIER || !VBUS_NOTIFIER
+	help
+	  usb_notifier_qcom: the board glue between the Samsung USB notify
+	  layer and the Qualcomm DWC3 controller of the SM7325 Galaxy devices,
+	  ported from their msm-5.4 kernel. It binds "samsung,usb-notifier",
+	  listens to the PDIC, MUIC and VBUS notifiers and sets the USB
+	  controller's host or device role through its USB role switch.
+
+config USB_HOST_NOTIFY
+	bool "Samsung USB host notify class"
+	depends on USB_NOTIFY_LAYER
+	help
+	  Register /sys/class/host_notify/usb_otg and send the host
+	  connect, disconnect, source and sink uevents that the Android USB
+	  host framework of the Samsung devices expects.
+
+config USB_EXTERNAL_NOTIFY
+	bool "Samsung USB external notify"
+	depends on USB_NOTIFY_LAYER
+	help
+	  Export send_external_notify() and the external notifier chain
+	  that report USB host events (OTG, MDM blocking, audio accessory)
+	  to the MUIC and charger drivers.
+
+config USB_NOTIFY_PROC_LOG
+	bool "Samsung USB event log"
+	depends on USB_HOST_NOTIFY
+	depends on PROC_FS
+	help
+	  Keep a ring log of USB states, modes and cable events in
+	  /proc/usblog, collected in Samsung dumpstate reports.
+
+config USB_HW_PARAM
+	bool "Samsung USB hardware parameters"
+	depends on USB_NOTIFY_LAYER
+	help
+	  Count USB and Type-C hardware events (I2C errors, water
+	  detection, cable types, ...) and offer them in
+	  /sys/class/usb_notify/usb_control/usb_hw_param for the Samsung
+	  DQA agent.
+
+config USB_AUDIO_ENHANCED_DETECT_TIME
+	bool "Samsung USB audio accessory uevent"
+	depends on USB_NOTIFY_LAYER
+	help
+	  Send a uevent with the sound card number, VID and PID when a USB
+	  audio device is attached, which the Samsung audio framework uses
+	  to switch to the accessory sooner.
+
+config DISABLE_LOCKSCREEN_USB_RESTRICTION
+	bool "Do not restrict USB on the lock screen"
+	depends on USB_NOTIFY_LAYER
+	help
+	  Do not check USB devices attached while the screen is locked
+	  against the lock screen allowlist, and refuse the client role
+	  instead while USB is blocked.

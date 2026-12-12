@@ -1616,18 +1616,18 @@ int stm_ts_panel_test_result(struct stm_ts_data *ts, int type)
 	stm_ts_read_nonsync_frame(ts, &temp_min, &temp_max);
 
 	if (type == OPEN_TEST && result == -ITO_FAIL_OPEN) {
-		snprintf(result_buff, sizeof(result_buff), "NG");
-		sec_cmd_set_cmd_result(sec, result_buff, strnlen(result_buff, sizeof(result_buff)));
+		snprintf(result_buff, size, "NG");
+		sec_cmd_set_cmd_result(sec, result_buff, strnlen(result_buff, size));
 		sec->cmd_state = SEC_CMD_STATUS_FAIL;
 
 	} else if (type == SHORT_TEST && result == -ITO_FAIL_SHORT) {
-		snprintf(result_buff, sizeof(result_buff), "NG");
-		sec_cmd_set_cmd_result(sec, result_buff, strnlen(result_buff, sizeof(result_buff)));
+		snprintf(result_buff, size, "NG");
+		sec_cmd_set_cmd_result(sec, result_buff, strnlen(result_buff, size));
 		sec->cmd_state = SEC_CMD_STATUS_FAIL;
 
 	} else {
-		snprintf(result_buff, sizeof(result_buff), "OK");
-		sec_cmd_set_cmd_result(sec, result_buff, strnlen(result_buff, sizeof(result_buff)));
+		snprintf(result_buff, size, "OK");
+		sec_cmd_set_cmd_result(sec, result_buff, strnlen(result_buff, size));
 		sec->cmd_state = SEC_CMD_STATUS_OK;
 	}
 
@@ -3283,21 +3283,22 @@ static void stm_ts_read_self_raw_frame(struct stm_ts_data *ts, bool allnode)
 	if (allnode == true) {
 		char *mbuff;
 		char temp[10] = { 0 };
+		size_t mbuff_size = (ts->tx_count + ts->rx_count + 2) * 10;
 
-		mbuff = kzalloc((ts->tx_count + ts->rx_count + 2) * 10, GFP_KERNEL);
+		mbuff = kzalloc(mbuff_size, GFP_KERNEL);
 		if (!mbuff)
 			goto out;
 
 		for (i = 0; i < (ts->tx_count); i++) {
 			snprintf(temp, sizeof(temp), "%d,", (s16)self_force_raw_data[i]);
-			strlcat(mbuff, temp, sizeof(mbuff));
+			strlcat(mbuff, temp, mbuff_size);
 		}
 		for (i = 0; i < (ts->rx_count); i++) {
 			snprintf(temp, sizeof(temp), "%d,", (s16)self_sense_raw_data[i]);
-			strlcat(mbuff, temp, sizeof(mbuff));
+			strlcat(mbuff, temp, mbuff_size);
 		}
 
-		sec_cmd_set_cmd_result(sec, mbuff, sizeof(mbuff));
+		sec_cmd_set_cmd_result(sec, mbuff, strnlen(mbuff, mbuff_size));
 		sec->cmd_state = SEC_CMD_STATUS_OK;
 		kfree(mbuff);
 		return;

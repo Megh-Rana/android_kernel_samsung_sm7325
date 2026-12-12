@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config SENSORS
+	bool "Samsung sensors class"
+	depends on MACH_SAMSUNG && INPUT
+	help
+	  The sensors core of Samsung phones: the /sys/class/sensors and
+	  /sys/class/sensor_event classes with sensors_register() for the
+	  per-sensor factory devices, the sensor_dev flush attribute and the
+	  "meta_event" input device the Samsung sensor HAL reports flush
+	  completion through.

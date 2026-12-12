@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-$(CONFIG_SEC_VIBRATOR) += sec_vibrator.o
+obj-$(CONFIG_DC_VIBRATOR) += dc_vibrator.o

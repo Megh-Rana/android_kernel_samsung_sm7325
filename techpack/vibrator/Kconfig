@@ -14,3 +14,5 @@ config AW8622X_HAPTIC
 
 	  To compile this driver as a module, choose M here: the module will
 	  be called haptic (the stock taoyao msm-5.4 name, see Kbuild).
+
+source "techpack/vibrator/sec_vibrator/Kconfig"

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config SEC_VIBRATOR
+	tristate "Samsung sec vibrator framework"
+	depends on MACH_SAMSUNG
+	help
+	  sec_vibrator: the Samsung vibrator framework of the SM7325 Galaxy
+	  devices, ported from their msm-5.4 kernel. It offers the motor
+	  drivers' vibrator through /sys/class/timed_output/vibrator
+	  (enable, intensity, motor_type, use_sep_index, haptic_engine)
+	  that the Samsung vibrator HAL uses.
+
+config SEC_VIB_NOTIFIER
+	bool "Samsung sec vibrator notifier"
+	depends on SEC_VIBRATOR
+	help
+	  Export sec_vib_notifier_register() and
+	  sec_vib_notifier_unregister(), which report the motor state and
+	  timeout to the ADSP sensor factory driver so the accelerometer is
+	  masked while the motor runs.
+
+config DC_VIBRATOR
+	tristate "Samsung DC vibrator motor"
+	depends on SEC_VIBRATOR && OF && GPIOLIB
+	help
+	  dc_vibrator: the coin DC motor switched by a GPIO and an optional
+	  regulator ("samsung,dc_vibrator"), used by the Galaxy A52s 5G.

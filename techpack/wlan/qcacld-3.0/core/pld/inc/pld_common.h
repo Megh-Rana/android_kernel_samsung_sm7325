@@ -1553,6 +1553,22 @@ static inline struct kobject *pld_get_wifi_kobj(struct device *dev)
 }
 #endif
 
+#if IS_ENABLED(CONFIG_WLAN_SAMSUNG_FEATURE)
+int pld_sec_get_psm(void);
+void pld_sec_update_driver_status(int32_t status, void *version,
+				  void *softap);
+#else
+static inline int pld_sec_get_psm(void)
+{
+	return 0;
+}
+
+static inline void pld_sec_update_driver_status(int32_t status,
+						void *version, void *softap)
+{
+}
+#endif
+
 /**
  * pld_smmu_unmap() - Unmap SMMU
  * @dev: device

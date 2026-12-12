@@ -41,6 +41,7 @@
 #include <target_if.h>
 #include "wlan_dp_api.h"
 #include "wlan_mlo_mgr_public_api.h"
+#include "pld_common.h"
 
 #define NUM_OF_SOUNDING_DIMENSIONS     1 /*Nss - 1, (Nss = 2 for 2x2)*/
 
@@ -1110,6 +1111,12 @@ static void mlme_init_chainmask_cfg(struct wlan_objmgr_psoc *psoc,
 
 	chainmask_info->enable_bt_chain_separation =
 		cfg_get(psoc, CFG_ENABLE_BT_CHAIN_SEPARATION);
+
+	if (pld_sec_get_psm()) {
+		chainmask_info->num_11b_tx_chains = 2;
+		mlme_legacy_debug("RF test mode: 11b tx chains %u",
+				  chainmask_info->num_11b_tx_chains);
+	}
 }
 
 static void mlme_init_ratemask_cfg(struct wlan_objmgr_psoc *psoc,
@@ -3004,6 +3011,11 @@ mlme_init_adaptive_11r_cfg(struct wlan_objmgr_psoc *psoc,
 			   struct wlan_mlme_lfr_cfg *lfr)
 {
 	lfr->enable_adaptive_11r = cfg_get(psoc, CFG_ADAPTIVE_11R);
+
+	if (pld_sec_get_psm()) {
+		lfr->enable_adaptive_11r = 0;
+		mlme_legacy_debug("RF test mode: adaptive 11r disabled");
+	}
 }
 
 #else
@@ -3083,6 +3095,13 @@ static void mlme_init_roam_offload_cfg(struct wlan_objmgr_psoc *psoc,
 	lfr->sta_roam_disable = cfg_get(psoc, CFG_STA_DISABLE_ROAM);
 	mlme_init_sae_single_pmk_cfg(psoc, lfr);
 	qdf_mem_zero(&lfr->roam_rt_stats, sizeof(lfr->roam_rt_stats));
+
+	if (pld_sec_get_psm()) {
+		lfr->enable_idle_roam = 0;
+		lfr->enable_disconnect_roam_offload = 0;
+		lfr->lfr3_roaming_offload = 0;
+		mlme_legacy_debug("RF test mode: roam offload disabled");
+	}
 }
 
 void
@@ -3204,6 +3223,11 @@ mlme_init_bss_load_trigger_params(struct wlan_objmgr_psoc *psoc,
 			cfg_get(psoc, CFG_BSS_LOAD_TRIG_5G_RSSI_THRES);
 	bss_load_trig->rssi_threshold_24ghz =
 			cfg_get(psoc, CFG_BSS_LOAD_TRIG_2G_RSSI_THRES);
+
+	if (pld_sec_get_psm()) {
+		bss_load_trig->enabled = 0;
+		mlme_legacy_debug("RF test mode: BSS load roam trigger disabled");
+	}
 }
 
 void mlme_reinit_control_config_lfr_params(struct wlan_objmgr_psoc *psoc,
@@ -3489,6 +3513,16 @@ static void mlme_init_lfr_cfg(struct wlan_objmgr_psoc *psoc,
 						CFG_HS_20_BTM_OFFLOAD_DISABLE);
 	mlme_init_roam_periodic_scan_interval(psoc, lfr);
 	lfr->reconnect_disallow_period = DEFAULT_RECONNECT_DISALLOW_PERIOD;
+
+	if (pld_sec_get_psm()) {
+		lfr->lfr_enabled = 0;
+		lfr->roam_force_rssi_trigger = 0;
+		lfr->enable_fast_roam_in_concurrency = 0;
+		lfr->roam_scan_offload_enabled = 0;
+		lfr->roam_bmiss_first_bcnt = 100;
+		lfr->roam_bmiss_final_bcnt = 100;
+		mlme_legacy_debug("RF test mode: roaming disabled");
+	}
 }
 
 static void mlme_init_power_cfg(struct wlan_objmgr_psoc *psoc,

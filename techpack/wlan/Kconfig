@@ -10,3 +10,15 @@ config QCA_CLD_WLAN
 	help
 	  wlan: the qcacld-3.0 cfg80211 driver of the WCN6750 Wi-Fi, which
 	  the Wi-Fi HAL loads and switches on and off through /dev/wlan.
+
+config WLAN_SAMSUNG_FEATURE
+	bool "Samsung WLAN host driver additions"
+	depends on QCA_CLD_WLAN && SEC_SS_CNSS_FEATURE_SYSFS
+	default y
+	help
+	  The Samsung additions of the SM7325 qcacld-3.0 driver: report the
+	  driver state, version and soft AP capabilities to /sys/wifi, turn
+	  roaming, offloads and runtime PM off when macloader selects RF test
+	  mode through /sys/wifi/pm, enable magic packet wake by default and
+	  open the gEnableConcurrentSTA interface (swlan0) as a soft AP with
+	  an address derived from the provisioned MAC address.

@@ -396,6 +396,12 @@ static const struct wiphy_wowlan_support wowlan_support_reg_init = {
 	.pattern_min_len = WOW_MIN_PATTERN_SIZE,
 	.pattern_max_len = WOW_MAX_PATTERN_SIZE,
 };
+
+#if IS_ENABLED(CONFIG_WLAN_SAMSUNG_FEATURE)
+static const struct cfg80211_wowlan wowlan_config = {
+	.magic_pkt = true,
+};
+#endif
 #endif
 
 static const struct category_info cinfo[MAX_SUPPORTED_CATEGORY] = {
@@ -5027,6 +5033,82 @@ out:
 	return ret;
 }
 
+#if IS_ENABLED(CONFIG_WLAN_SAMSUNG_FEATURE)
+#define HDD_SEC_INFO_LEN 512
+
+static void hdd_sec_update_driver_status(struct hdd_context *hdd_ctx,
+					 int32_t status)
+{
+	uint8_t *version, *softap;
+	bool dbs_capable;
+	int max_station = 0;
+
+	if (status != DRIVER_MODULES_ENABLED) {
+		pld_sec_update_driver_status(status, NULL, NULL);
+		return;
+	}
+
+	version = qdf_mem_malloc(HDD_SEC_INFO_LEN);
+	softap = qdf_mem_malloc(HDD_SEC_INFO_LEN);
+	if (!version || !softap)
+		goto out;
+
+	dbs_capable = policy_mgr_find_if_fw_supports_dbs(hdd_ctx->psoc) &&
+		      policy_mgr_is_hw_dbs_capable(hdd_ctx->psoc);
+	ucfg_mlme_get_sap_max_peers(hdd_ctx->psoc, &max_station);
+
+	scnprintf(version, HDD_SEC_INFO_LEN,
+		  "HostSW: %s, "
+		  "FW: %d.%d.%d.%d.%d.%d, "
+#if defined(CONFIG_LITHIUM)
+#if defined(QCA_WIFI_QCA6390)
+		  "HW: QCA6391, "
+#elif defined(QCA_WIFI_QCA6490)
+		  "HW: WCN6850, "
+#else
+		  "HW: QCOM, "
+#endif
+#else
+		  "HW: WCN6750, "
+#endif
+		  "BoardVersion: %x "
+		  "RefdesignID: %x "
+		  "CustomerID: %x "
+		  "ProjectID: %x "
+		  "BoardDataRev: %x\n",
+		  QWLAN_VERSIONSTR,
+		  hdd_ctx->fw_version_info.major_spid,
+		  hdd_ctx->fw_version_info.minor_spid,
+		  hdd_ctx->fw_version_info.siid,
+		  hdd_ctx->fw_version_info.rel_id,
+		  hdd_ctx->fw_version_info.crmid,
+		  hdd_ctx->fw_version_info.sub_id,
+		  hdd_ctx->hw_bd_info.bdf_version,
+		  hdd_ctx->hw_bd_info.ref_design_id,
+		  hdd_ctx->hw_bd_info.customer_id,
+		  hdd_ctx->hw_bd_info.project_id,
+		  hdd_ctx->hw_bd_info.board_data_rev);
+	scnprintf(softap, HDD_SEC_INFO_LEN,
+		  "#softap.info\nDualBandConcurrency=%s\n5G=%s\nmaxClient=%d\n"
+		  "HalFn_setCountryCodeHal=%s\nHalFn_getValidChannels=%s\n"
+		  "DualInterface=%s\n",
+		  dbs_capable ? "yes" : "no",
+		  hdd_is_5g_supported(hdd_ctx) ? "yes" : "no",
+		  max_station, "yes", "yes", "yes");
+	hdd_info("%s", version);
+	hdd_info("%s", softap);
+	pld_sec_update_driver_status(status, version, softap);
+out:
+	qdf_mem_free(version);
+	qdf_mem_free(softap);
+}
+#else
+static inline void hdd_sec_update_driver_status(struct hdd_context *hdd_ctx,
+						int32_t status)
+{
+}
+#endif
+
 #ifdef WLAN_FEATURE_WMI_SEND_RECV_QMI
 static inline
 void hdd_set_qmi_stats_enabled(struct hdd_context *hdd_ctx)
@@ -5620,6 +5702,7 @@ int hdd_wlan_start_modules(struct hdd_context *hdd_ctx, bool reinit)
 	}
 
 	hdd_ctx->driver_status = DRIVER_MODULES_ENABLED;
+	hdd_sec_update_driver_status(hdd_ctx, DRIVER_MODULES_ENABLED);
 	hdd_nofl_debug("Wlan transitioned (now ENABLED)");
 
 	ucfg_ipa_reg_is_driver_unloading_cb(hdd_ctx->pdev,
@@ -5692,6 +5775,7 @@ cds_txrx_free:
 close:
 	dispatcher_disable();
 	hdd_ctx->driver_status = DRIVER_MODULES_CLOSED;
+	hdd_sec_update_driver_status(hdd_ctx, DRIVER_MODULES_CLOSED);
 	hdd_info("Wlan transition aborted (now CLOSED)");
 
 	cds_close(hdd_ctx->psoc);
@@ -13090,6 +13174,11 @@ static int hdd_wiphy_init(struct hdd_context *hdd_ctx)
 	if (ucfg_pmo_get_suspend_mode(hdd_ctx->psoc) == PMO_SUSPEND_WOW) {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 11, 0))
 		wiphy->wowlan = &wowlan_support_reg_init;
+#if IS_ENABLED(CONFIG_WLAN_SAMSUNG_FEATURE)
+		wiphy->wowlan_config = kmemdup(&wowlan_config,
+					       sizeof(wowlan_config),
+					       GFP_KERNEL);
+#endif
 #else
 		wiphy->wowlan.flags = WIPHY_WOWLAN_ANY |
 				      WIPHY_WOWLAN_MAGIC_PKT |
@@ -15881,6 +15970,11 @@ static void hdd_init_runtime_pm(struct hdd_config *config,
 				struct wlan_objmgr_psoc *psoc)
 {
 	config->runtime_pm = cfg_get(psoc, CFG_ENABLE_RUNTIME_PM);
+
+	if (pld_sec_get_psm()) {
+		config->runtime_pm = hdd_runtime_pm_disabled;
+		hdd_debug("RF test mode: runtime PM disabled");
+	}
 }
 
 bool hdd_is_runtime_pm_enabled(struct hdd_context *hdd_ctx)
@@ -18177,6 +18271,10 @@ static int hdd_features_init(struct hdd_context *hdd_ctx)
 	wlan_hdd_twt_init(hdd_ctx);
 	wlan_hdd_gpio_wakeup_init(hdd_ctx);
 
+	if (IS_ENABLED(CONFIG_WLAN_SAMSUNG_FEATURE))
+		ucfg_mlme_set_rf_test_mode_enabled(hdd_ctx->psoc,
+						   !!pld_sec_get_psm());
+
 	status = ucfg_mlme_is_rf_test_mode_enabled(hdd_ctx->psoc,
 						   &rf_test_mode);
 	if (!QDF_IS_STATUS_SUCCESS(status)) {
@@ -18874,6 +18972,7 @@ int hdd_wlan_stop_modules(struct hdd_context *hdd_ctx, bool ftm_mode)
 	hdd_ctx->imps_enabled = false;
 	hdd_ctx->is_dual_mac_cfg_updated = false;
 	hdd_ctx->driver_status = DRIVER_MODULES_CLOSED;
+	hdd_sec_update_driver_status(hdd_ctx, DRIVER_MODULES_CLOSED);
 	hdd_ctx->is_fw_dbg_log_levels_configured = false;
 	wlan_hdd_deinit_port_id_info(hdd_ctx);
 	hdd_unregister_get_port_status_notifier(hdd_ctx);
@@ -19126,6 +19225,32 @@ static QDF_STATUS hdd_open_ocb_interface(struct hdd_context *hdd_ctx)
 	return status;
 }
 
+static QDF_STATUS
+hdd_sec_open_softap_interface(struct hdd_context *hdd_ctx,
+			      const char *iface_name,
+			      struct hdd_adapter_create_param *params)
+{
+	struct qdf_mac_addr mac_addr;
+	QDF_STATUS status;
+
+	if (!hdd_ctx->num_provisioned_addr ||
+	    hdd_ctx->provisioned_mac_addr[0].bytes[0] & 0x02) {
+		hdd_err("failed to generate %s mac addr", iface_name);
+		return QDF_STATUS_E_INVAL;
+	}
+
+	qdf_copy_macaddr(&mac_addr, &hdd_ctx->provisioned_mac_addr[0]);
+	mac_addr.bytes[0] |= 0x02;
+	mac_addr.bytes[4] ^= 0x40;
+
+	status = hdd_open_adapter_no_trans(hdd_ctx, QDF_SAP_MODE, iface_name,
+					   mac_addr.bytes, params);
+	if (QDF_IS_STATUS_ERROR(status))
+		hdd_err("Failed to open %s soft AP interface", iface_name);
+
+	return status;
+}
+
 static QDF_STATUS hdd_open_concurrent_interface(struct hdd_context *hdd_ctx)
 {
 	QDF_STATUS status;
@@ -19137,6 +19262,11 @@ static QDF_STATUS hdd_open_concurrent_interface(struct hdd_context *hdd_ctx)
 		return QDF_STATUS_SUCCESS;
 
 	iface_name = hdd_ctx->config->enable_concurrent_sta;
+
+	if (IS_ENABLED(CONFIG_WLAN_SAMSUNG_FEATURE))
+		return hdd_sec_open_softap_interface(hdd_ctx, iface_name,
+						     &params);
+
 	mac_addr = wlan_hdd_get_intf_addr(hdd_ctx, QDF_STA_MODE);
 	if (!mac_addr)
 		return QDF_STATUS_E_INVAL;

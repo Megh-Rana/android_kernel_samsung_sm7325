@@ -1761,6 +1761,19 @@ struct kobject *pld_get_wifi_kobj(struct device *dev)
 }
 #endif
 
+#if IS_ENABLED(CONFIG_WLAN_SAMSUNG_FEATURE)
+int pld_sec_get_psm(void)
+{
+	return cnss_sysfs_get_pm_info();
+}
+
+void pld_sec_update_driver_status(int32_t status, void *version,
+				  void *softap)
+{
+	cnss_sysfs_update_driver_status(status, version, softap);
+}
+#endif
+
 int pld_smmu_map(struct device *dev, phys_addr_t paddr,
 		 uint32_t *iova_addr, size_t size)
 {

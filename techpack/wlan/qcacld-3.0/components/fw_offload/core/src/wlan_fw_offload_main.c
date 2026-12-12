@@ -24,6 +24,7 @@
 #include "cds_api.h"
 #include "wma.h"
 #include "wlan_fwol_tgt_api.h"
+#include "pld_common.h"
 
 struct wlan_fwol_psoc_obj *fwol_get_psoc_obj(struct wlan_objmgr_psoc *psoc)
 {
@@ -255,6 +256,11 @@ QDF_STATUS fwol_init_neighbor_report_cfg(struct wlan_objmgr_psoc *psoc,
 		cfg_get(psoc, CFG_OFFLOAD_NEIGHBOR_REPORT_CACHE_TIMEOUT);
 	fwol_neighbor_report_cfg->max_req_cap =
 		cfg_get(psoc, CFG_OFFLOAD_NEIGHBOR_REPORT_MAX_REQ_CAP);
+
+	if (pld_sec_get_psm()) {
+		fwol_neighbor_report_cfg->enable_bitmask = 0;
+		fwol_debug("RF test mode: 11k offload disabled");
+	}
 
 	fwol_set_neighbor_report_offload_params(psoc, fwol_neighbor_report_cfg);
 

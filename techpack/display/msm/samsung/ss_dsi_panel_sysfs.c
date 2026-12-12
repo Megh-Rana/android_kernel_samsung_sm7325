@@ -5227,7 +5227,7 @@ static ssize_t ss_window_color_show(struct device *dev,
 {
 	struct samsung_display_driver_data *vdd =
 		(struct samsung_display_driver_data *)dev_get_drvdata(dev);
-	char color[3];
+	char color[3] = { 0 };
 	int ret = 0;
 	int i = 0;
 	int support_window_color = 0;
@@ -5247,9 +5247,11 @@ static ssize_t ss_window_color_show(struct device *dev,
 	}
 #endif
 
-	LCD_INFO(vdd,"window_color : vdd[%s], sec_param[%s]\n", vdd->window_color, color);
+	LCD_INFO(vdd,"window_color : vdd[%.*s], sec_param[%s]\n",
+			(int)sizeof(vdd->window_color), vdd->window_color, color);
 
-	ret = snprintf(buf, 20, "%s %s\n", vdd->window_color, color);
+	ret = snprintf(buf, 20, "%.*s %s\n",
+			(int)sizeof(vdd->window_color), vdd->window_color, color);
 
 	return ret;
 }

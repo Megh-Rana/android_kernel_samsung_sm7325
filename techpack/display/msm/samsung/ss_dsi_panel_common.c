@@ -27,6 +27,9 @@ Copyright (C) 2020, Samsung Electronics. All rights reserved.
 
 #include "ss_dsi_panel_common.h"
 #include <linux/preempt.h>
+#include <linux/ctype.h>
+#include <linux/of.h>
+#include <linux/once.h>
 #if IS_ENABLED(CONFIG_INPUT_SEC_NOTIFIER)
 #include "../../../touch/sec_input/sec_input.h"
 #endif
@@ -546,6 +549,66 @@ char *lcd_id1;
 EXPORT_SYMBOL(lcd_id1);
 module_param(lcd_id1, charp, S_IRUGO);
 
+static char lcd_id_bootarg[16];
+static char lcd_id1_bootarg[16];
+
+static int get_window_color(char *color);
+
+static bool ss_find_bootarg(const char *bootargs, const char *key,
+		char *val, size_t size)
+{
+	size_t klen = strlen(key);
+	const char *p = bootargs;
+
+	while (*p) {
+		const char *tok;
+		size_t len;
+
+		p = skip_spaces(p);
+		tok = p;
+		while (*p && !isspace(*p))
+			p++;
+		len = p - tok;
+
+		if (len >= klen && !strncmp(tok, key, klen)) {
+			strscpy(val, tok + klen, min(len - klen + 1, size));
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static void ss_read_bootargs(void)
+{
+	struct device_node *np;
+	const char *bootargs;
+	char color[3];
+
+	np = of_find_node_by_path("/chosen");
+	if (!np)
+		return;
+
+	if (!of_property_read_string(np, "bootargs", &bootargs)) {
+		if (!lcd_id && ss_find_bootarg(bootargs, "lcd_id=0x",
+				lcd_id_bootarg, sizeof(lcd_id_bootarg)))
+			lcd_id = lcd_id_bootarg;
+		if (!lcd_id1 && ss_find_bootarg(bootargs, "lcd_id1=0x",
+				lcd_id1_bootarg, sizeof(lcd_id1_bootarg)))
+			lcd_id1 = lcd_id1_bootarg;
+		if (ss_find_bootarg(bootargs, "window_color=",
+				color, sizeof(color)))
+			get_window_color(color);
+	}
+
+	of_node_put(np);
+}
+
+static void ss_read_bootargs_once(void)
+{
+	DO_ONCE_SLEEPABLE(ss_read_bootargs);
+}
+
 static int ss_parse_panel_id(char *panel_id)
 {
 	char *pt;
@@ -587,6 +650,7 @@ int get_lcd_attached(char *mode)
 	}
 
 	if (!strncmp(mode, "GET", 3)) {
+		ss_read_bootargs_once();
 		if (lcd_id)
 			_lcd_id = ss_parse_panel_id(lcd_id);
 		goto end;
@@ -615,7 +679,6 @@ end:
 	return _lcd_id;
 }
 EXPORT_SYMBOL(get_lcd_attached);
-__setup("lcd_id=0x", get_lcd_attached);
 
 int get_lcd_attached_secondary(char *mode)
 {
@@ -629,6 +692,7 @@ int get_lcd_attached_secondary(char *mode)
 	}
 
 	if (!strncmp(mode, "GET", 3)) {
+		ss_read_bootargs_once();
 		if (lcd_id1)
 			_lcd_id = ss_parse_panel_id(lcd_id1);
 		goto end;
@@ -657,7 +721,6 @@ end:
 	return _lcd_id;
 }
 EXPORT_SYMBOL(get_lcd_attached_secondary);
-__setup("lcd_id1=0x", get_lcd_attached_secondary);
 
 static int get_window_color(char *color)
 {
@@ -669,29 +732,13 @@ static int get_window_color(char *color)
 
 		LCD_INFO(vdd, "window_color from cmdline : %s\n", color);
 		memcpy(vdd->window_color, color, sizeof(vdd->window_color));
-		LCD_INFO(vdd, "window_color : %s\n", vdd->window_color);
+		LCD_INFO(vdd, "window_color : %.*s\n",
+				(int)sizeof(vdd->window_color), vdd->window_color);
 	}
 
 	return true;
 }
-__setup("window_color=", get_window_color);
 
-static int ss_is_recovery_check(char *str)
-{
-	struct samsung_display_driver_data *vdd;
-	int i;
-
-	for (i = PRIMARY_DISPLAY_NDX; i < MAX_DISPLAY_NDX; i++) {
-		vdd = ss_get_vdd(i);
-		if (strncmp(str, "1", 1) == 0)
-			vdd->is_recovery_mode = 1;
-		else
-			vdd->is_recovery_mode = 0;
-	}
-	LCD_INFO(vdd, "vdd->is_recovery_mode = %d\n", vdd->is_recovery_mode);
-	return true;
-}
-__setup("androidboot.boot_recovery=", ss_is_recovery_check);
 void ss_event_frame_update_pre(struct samsung_display_driver_data *vdd)
 {
 	/* mAFPC */
@@ -8132,6 +8179,8 @@ int samsung_panel_initialize(char *panel_string, unsigned int ndx)
 		LCD_ERR(vdd, " vdd is null\n");
 		return -1;
 	}
+
+	ss_read_bootargs_once();
 
 	LCD_INFO(vdd, "[module] lcd_id = main(%s) sub(%s)\n", lcd_id, lcd_id1);
 

@@ -247,4 +247,6 @@ source "drivers/dpll/Kconfig"
 
 source "drivers/sensors/Kconfig"
 
+source "drivers/adsp_factory/Kconfig"
+
 endmenu

@@ -194,5 +194,6 @@ obj-$(CONFIG_DRM_ACCEL)		+= accel/
 obj-$(CONFIG_CDX_BUS)		+= cdx/
 obj-$(CONFIG_DPLL)		+= dpll/
 obj-$(CONFIG_SENSORS)		+= sensors/
+obj-$(CONFIG_ADSP_FACTORY)	+= adsp_factory/
 
 obj-$(CONFIG_S390)		+= s390/

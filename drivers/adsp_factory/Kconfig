@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config ADSP_FACTORY
+	tristate "Samsung ADSP sensor factory driver"
+	depends on MACH_SAMSUNG && NET && SENSORS && SEC_MPARAM
+	depends on VBUS_NOTIFIER || !VBUS_NOTIFIER
+	help
+	  The factory interface to the sensors running on the ADSP sensor
+	  core (adsp_factory_module.ko): it talks to the Samsung sensor
+	  daemon over a netlink socket to request self tests, raw data and
+	  calibration, and registers each sensor's factory device in the
+	  sensors class, together with the ssc_core device the sensor HAL
+	  uses for its logging, dump, hardware revision and charging state
+	  (from the VBUS notifier) controls.
+
+if ADSP_FACTORY
+
+config LSM6DSO_FACTORY
+	bool "STMicroelectronics LSM6DSO accelerometer and gyroscope"
+	depends on !SEC_VIB_NOTIFIER || SEC_VIBRATOR=y || ADSP_FACTORY=m
+	help
+	  The accelerometer_sensor and gyro_sensor factory devices of the
+	  LSM6DSO, with the accelerometer calibration in
+	  /efs/FactoryApp/accel_factory_cal and the motor state reported to
+	  the ADSP from the sec vibrator notifier.
+
+config STK31610_FACTORY
+	bool "Sensortek STK31610 light sensor"
+	help
+	  The light_sensor factory device of the STK31610.
+
+config AK09918_FACTORY
+	bool "AKM AK09918 magnetometer"
+	help
+	  The magnetic_sensor factory device of the AK09918.
+
+config FLIP_COVER_DETECTOR_FACTORY
+	bool "Flip cover detector"
+	help
+	  The flip_cover_detector_sensor factory device, which reports the
+	  cover state the ADSP detects with the magnetometer.
+
+endif

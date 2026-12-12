@@ -38,3 +38,5 @@ focaltech_touch-y := \
 	focaltech_3680/focaltech_test/supported_ic/focaltech_test_ft5662.o \
 	focaltech_3680/focaltech_flash.o \
 	focaltech_3680/focaltech_spi.o
+
+obj-y += sec_input/

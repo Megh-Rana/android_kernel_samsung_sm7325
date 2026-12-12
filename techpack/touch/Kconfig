@@ -25,3 +25,5 @@ config TOUCHSCREEN_FOCALTECH_3680
 	help
 	  focaltech_touch: the FocalTech FT3680 touch controller on SPI, used
 	  by the panels whose ID pins name FocalTech.
+
+source "techpack/touch/sec_input/Kconfig"

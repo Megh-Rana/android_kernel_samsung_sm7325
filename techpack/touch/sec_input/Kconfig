@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config INPUT_SEC_INPUT
+	tristate "Samsung sec input layer"
+	depends on INPUT && MACH_SAMSUNG && DRV_SAMSUNG && OF && GPIOLIB
+	help
+	  sec_cmd and sec_common_fn: the Samsung touch input layer of the
+	  SM7325 Galaxy devices, ported from their msm-5.4 kernel, with the
+	  /sys/class/sec/tsp command interface (cmd, cmd_result, cmd_list)
+	  and the device tree parsing shared by the Samsung touch drivers.
+
+config SEC_DEBUG_TSP_LOG
+	tristate "Samsung touch message log"
+	depends on INPUT_SEC_INPUT && PROC_FS
+	help
+	  sec_tsp_log: the /proc/tsp_msg, tsp_raw_data, tsp_cmd_hist and
+	  tsp_sponge_log ring buffers of the Samsung touch drivers.
+
+config INPUT_TOUCHSCREEN_TCLMV2
+	tristate "Samsung touch calibration (TCLM v2)"
+	depends on INPUT_SEC_INPUT
+	help
+	  sec_tclm_v2: the touch calibration and lifetime management that
+	  keeps the panel's calibration history in the touch IC's flash.
+
+config INPUT_SEC_SECURE_TOUCH
+	tristate "Samsung secure touch"
+	depends on INPUT_SEC_INPUT
+	help
+	  sec_secure_touch: the /sys/class/sec/ss_touch interface the
+	  trusted UI uses to take the touch controller over.
+
+config TOUCHSCREEN_DUMP_MODE
+	tristate "Samsung touch raw data dump"
+	depends on INPUT_SEC_INPUT
+	help
+	  sec_tsp_dumpkey: dump the touch IC's raw and delta data to the
+	  touch log on the volume key sequence.
+
+config INPUT_SEC_NOTIFIER
+	tristate "Samsung input notifier"
+	depends on INPUT_SEC_INPUT
+	help
+	  sec_input_notifier: the notifier chain that relays touch power,
+	  LCD and charger state between the Samsung input drivers.
+
+config TOUCHSCREEN_STM
+	tristate "STMicroelectronics FTS5 touchscreen (I2C)"
+	depends on I2C && INPUT_SEC_INPUT
+	help
+	  stm_ts: the STMicroelectronics FTS5CU56A touch controller of the
+	  Galaxy A52s 5G on I2C ("stm,stm_ts"), with firmware update, AOD,
+	  single tap and FOD press events, and the Samsung factory commands.

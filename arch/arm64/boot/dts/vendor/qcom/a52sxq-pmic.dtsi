@@ -131,6 +131,13 @@
 	};
 };
 
+&soc {
+	reboot_reason {
+		qcom,normal-restart-reason = /bits/ 8 <0x14>;
+		qcom,panic-restart-reason = /bits/ 8 <0x00>;
+	};
+};
+
 &{/} {
 	reboot-mode {
 		compatible = "nvmem-reboot-mode";

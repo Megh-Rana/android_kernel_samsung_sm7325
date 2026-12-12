@@ -85,6 +85,7 @@ obj-$(CONFIG_SND_SOC_LAHAINA) += machine_dlkm.o
 machine_dlkm-y := asoc/msm-common.o asoc/lahaina.o
 # NXP TFA98xx (TFA9874) amplifiers of Xiaomi taoyao: tfa98xx_dlkm, CONFIG_SND_SOC_TFA9874
 obj-y += asoc/codecs/tfa9874/
+obj-y += asoc/codecs/tas256x/
 # Xiaomi ultrasound proximity IIO device "distance" on platform device
 # us_prox.0 (5.4: asoc/iio, CONFIG_MIUS_IIO, us_prox_iio.ko)
 obj-$(CONFIG_MIUS_IIO) += us_prox_iio.o

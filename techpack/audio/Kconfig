@@ -141,6 +141,56 @@ config SND_SOC_TFA9874
 	  q6afe and the PRI_MI2S_RX feedback routing. Boards without these
 	  amplifiers leave it off.
 
+config SND_SOC_TAS256X
+	tristate "Texas Instruments TAS256x smart amplifier"
+	depends on I2C && SND_SOC_LAHAINA
+	select REGMAP_I2C
+	help
+	  Texas Instruments' TAS2562/TAS2564 smart amplifier driver
+	  (tas256x_dlkm.ko): the I2C regmap driver, the ASoC codec with the
+	  "tas256x ASI1" DAI and the "TAS256X ..." mixer controls.
+
+	  Also enables the TAS256x hookup in the lahaina sound card: the
+	  amplifier as the QUIN_MI2S_RX/TX codec (tas256x.18-004c), as on
+	  the Samsung Galaxy A52s 5G. Boards without this amplifier leave it
+	  off.
+
+if SND_SOC_TAS256X
+
+config TAS256X_REGMAP
+	def_bool y
+
+config TAS256X_CODEC
+	def_bool y
+
+config TAS256X_MISC
+	bool "TAS256x register access device"
+	help
+	  The /dev/tas256x misc device for register reads and writes from
+	  userspace.
+
+config TAS25XX_ALGO
+	bool "TAS25xx smart amplifier algorithm on the ADSP"
+	help
+	  The interface to TI's speaker protection algorithm running on the
+	  ADSP as AFE modules: the algorithm mixer controls, /dev/tas_calib
+	  and the get/set of its parameters through q6afe.
+
+config TAS25XX_PLATFORM_QCOM
+	def_bool y
+	depends on TAS25XX_ALGO
+
+config TAS25XX_CALIB_VAL_BIG
+	bool "TAS25xx calibration, validation and big data"
+	depends on TAS25XX_ALGO
+	depends on SND_SOC_SAMSUNG_AUDIO=y || SND_SOC_SAMSUNG_AUDIO=SND_SOC_TAS256X
+	help
+	  The /sys/class/tas25xx calibration and validation attributes, and
+	  the amplifier temperature and excursion big data reported through
+	  the Samsung /sys/class/audio/amp attributes.
+
+endif
+
 config ELUS_PROXIMITY
 	tristate "Elliptic Labs ultrasound virtual proximity sensor (Xiaomi taoyao)"
 	depends on SND_SOC_LAHAINA

@@ -12,13 +12,15 @@
 #include <linux/device.h>
 #include <linux/types.h>
 
+struct dsi_panel;
+
+#if IS_ENABLED(CONFIG_MI_DISP)
 #include <drm/mi_disp.h>
 
 #include "dsi_defs.h"
 #include "mi_disp_feature.h"
 #include "mi_dsi_panel_count.h"
 
-struct dsi_panel;
 struct dsi_panel_cmd_set;
 struct mi_sde_cdev;
 
@@ -284,7 +286,6 @@ int mi_dsi_panel_get_brightness_clone(struct dsi_panel *panel,
 void mi_dsi_update_micfg_flags(struct dsi_panel *panel, int power_mode);
 void mi_disp_handle_lp_event(struct dsi_panel *panel, int power_mode);
 
-#if IS_ENABLED(CONFIG_MI_DISP)
 /* hooks called from dsi_panel.c, with panel_lock held unless noted */
 int mi_dsi_panel_init(struct dsi_panel *panel);	/* no lock: dsi_panel_get */
 void mi_dsi_panel_deinit(struct dsi_panel *panel);	/* no lock: dsi_panel_put */

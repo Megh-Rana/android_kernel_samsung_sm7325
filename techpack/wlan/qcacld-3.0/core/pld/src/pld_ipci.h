@@ -119,6 +119,11 @@ static inline void *pld_ipci_smmu_get_domain(struct device *dev)
 	return NULL;
 }
 
+static inline struct kobject *pld_ipci_get_wifi_kobj(struct device *dev)
+{
+	return NULL;
+}
+
 static inline int pld_ipci_smmu_map(struct device *dev, phys_addr_t paddr,
 				    uint32_t *iova_addr, size_t size)
 {
@@ -421,6 +426,11 @@ static inline int pld_ipci_set_fw_log_mode(struct device *dev, u8 fw_log_mode)
 static inline void *pld_ipci_smmu_get_domain(struct device *dev)
 {
 	return icnss_smmu_get_domain(dev);
+}
+
+static inline struct kobject *pld_ipci_get_wifi_kobj(struct device *dev)
+{
+	return icnss_get_wifi_kobj(dev);
 }
 
 static inline int pld_ipci_smmu_map(struct device *dev, phys_addr_t paddr,

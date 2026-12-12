@@ -7736,6 +7736,39 @@ err:
 	return ret;
 }
 
+static bool msm_dt_has_available_node(const char *compatible)
+{
+	struct device_node *np;
+
+	for_each_compatible_node(np, NULL, compatible) {
+		if (of_device_is_available(np)) {
+			of_node_put(np);
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static void msm_aw882xx_select_dai_links(struct snd_soc_card *card)
+{
+	struct snd_soc_dai_link *dai_link = card->dai_link;
+	int i;
+
+	if (msm_dt_has_available_node("awinic,aw882xx_smartpa"))
+		return;
+
+	for (i = 0; i < card->num_links; i++) {
+		if (dai_link[i].codecs == pri_tdm_rx_0_codecs) {
+			dai_link[i].codecs = pri_tdm_rx_0_stub_codecs;
+			dai_link[i].num_codecs =
+				ARRAY_SIZE(pri_tdm_rx_0_stub_codecs);
+			dev_dbg(card->dev, "%s: no AW882xx, stub codec on %s\n",
+				__func__, dai_link[i].name);
+		}
+	}
+}
+
 #if IS_ENABLED(CONFIG_SND_SOC_TFA9874)
 /*
  * Xiaomi taoyao: two NXP TFA98xx amplifiers on PRIMARY MI2S instead of the
@@ -7773,25 +7806,10 @@ static bool msm_tfa98xx_codec_available(struct device *dev,
 	return available;
 }
 
-static bool msm_dt_has_available_node(const char *compatible)
-{
-	struct device_node *np;
-
-	for_each_compatible_node(np, NULL, compatible) {
-		if (of_device_is_available(np)) {
-			of_node_put(np);
-			return true;
-		}
-	}
-
-	return false;
-}
-
 static void msm_tfa98xx_select_dai_links(struct snd_soc_card *card)
 {
 	struct snd_soc_dai_link *dai_link = card->dai_link;
 	bool tfa98xx = false;
-	bool aw882xx = msm_dt_has_available_node("awinic,aw882xx_smartpa");
 	int i;
 
 	for (i = 0; i < ARRAY_SIZE(pri_mi2s_rx_tfa98xx_codecs); i++)
@@ -7807,12 +7825,6 @@ static void msm_tfa98xx_select_dai_links(struct snd_soc_card *card)
 				ARRAY_SIZE(pri_mi2s_rx_tfa98xx_codecs);
 			dev_info(card->dev, "%s: TFA98xx amplifiers on %s\n",
 				 __func__, dai_link[i].name);
-		} else if (!aw882xx && dai_link[i].codecs == pri_tdm_rx_0_codecs) {
-			dai_link[i].codecs = pri_tdm_rx_0_stub_codecs;
-			dai_link[i].num_codecs =
-				ARRAY_SIZE(pri_tdm_rx_0_stub_codecs);
-			dev_dbg(card->dev, "%s: no AW882xx, stub codec on %s\n",
-				__func__, dai_link[i].name);
 		}
 	}
 }
@@ -8792,6 +8804,7 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 #if IS_ENABLED(CONFIG_SND_SOC_TFA9874)
 	msm_tfa98xx_select_dai_links(card);
 #endif
+	msm_aw882xx_select_dai_links(card);
 
 	ret = msm_populate_dai_link_component_of_node(card);
 	if (ret) {

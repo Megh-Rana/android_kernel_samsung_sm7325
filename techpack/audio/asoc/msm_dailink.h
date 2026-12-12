@@ -979,11 +979,11 @@ SND_SOC_DAILINK_DEFS(pri_mi2s_rx,
 SND_SOC_DAILINK_DEF(pri_mi2s_rx_tfa98xx_codecs,
 	DAILINK_COMP_ARRAY(COMP_CODEC("tfa98xx.1-0034", "tfa98xx-aif-1-34"),
 			   COMP_CODEC("tfa98xx.1-0035", "tfa98xx-aif-1-35")));
+#endif
 
 /* PRI_TDM_RX_0 codec on a board without PRIMARY TDM AW882xx amplifiers */
 SND_SOC_DAILINK_DEF(pri_tdm_rx_0_stub_codecs,
 	DAILINK_COMP_ARRAY(COMP_CODEC("msm-stub-codec.1", "msm-stub-rx")));
-#endif
 
 SND_SOC_DAILINK_DEFS(pri_mi2s_tx,
 	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-mi2s.1")),

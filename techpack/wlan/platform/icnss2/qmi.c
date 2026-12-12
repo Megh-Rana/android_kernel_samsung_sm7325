@@ -20,7 +20,9 @@
 #include <linux/ipc_logging.h>
 #include <linux/thread_info.h>
 #include <linux/firmware.h>
+#if IS_ENABLED(CONFIG_ICNSS2_XIAOMI_BDF)
 #include <linux/hwid.h>
+#endif
 #include <linux/soc/qcom/qmi.h>
 #include <linux/platform_device.h>
 #ifdef CONFIG_CNSS_OUT_OF_TREE
@@ -1137,6 +1139,7 @@ struct icnss_xiaomi_bdf {
 	const char *regdb;
 };
 
+#if IS_ENABLED(CONFIG_ICNSS2_XIAOMI_BDF)
 static const struct icnss_xiaomi_bdf icnss_xiaomi_bdfs[] = {
 	{	/* taoyao, Xiaomi 12 Lite */
 		.project = HARDWARE_PROJECT_L9,
@@ -1159,9 +1162,14 @@ static const struct icnss_xiaomi_bdf *icnss_get_xiaomi_bdf(void)
 	return NULL;
 }
 
+static u32 icnss_xiaomi_region(void)
+{
+	return get_hw_country_version();
+}
+
 static const char *icnss_xiaomi_elf_bdf_name(const struct icnss_xiaomi_bdf *bdf)
 {
-	switch (get_hw_country_version()) {
+	switch (icnss_xiaomi_region()) {
 	case CountryGlobal:
 		return bdf->elf_global;
 	case CountryIndia:
@@ -1170,6 +1178,22 @@ static const char *icnss_xiaomi_elf_bdf_name(const struct icnss_xiaomi_bdf *bdf)
 		return bdf->elf;
 	}
 }
+#else
+static const struct icnss_xiaomi_bdf *icnss_get_xiaomi_bdf(void)
+{
+	return NULL;
+}
+
+static u32 icnss_xiaomi_region(void)
+{
+	return 0;
+}
+
+static const char *icnss_xiaomi_elf_bdf_name(const struct icnss_xiaomi_bdf *bdf)
+{
+	return bdf->elf;
+}
+#endif
 
 static int icnss_get_bdf_file_name(struct icnss_priv *priv,
 				   u32 bdf_type, char *filename,
@@ -1190,7 +1214,7 @@ static int icnss_get_bdf_file_name(struct icnss_priv *priv,
 				xiaomi_name = true;
 				icnss_pr_dbg("Xiaomi project %u, region %u: BDF %s\n",
 					     xiaomi_bdf->project,
-					     get_hw_country_version(),
+					     icnss_xiaomi_region(),
 					     filename_tmp);
 			} else {
 				snprintf(filename_tmp, sizeof(filename_tmp),

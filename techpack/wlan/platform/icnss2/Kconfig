@@ -1,13 +1,22 @@
 # SPDX-License-Identifier: GPL-2.0-only
 config ICNSS2
 	tristate "Platform driver for Wi-Fi Module module"
-	depends on MI_HARDWARE_ID
 	select CNSS_UTILS
 	help
 	  This module adds support for Q6 integrated WLAN connectivity
 	  subsystem with iWCN architecture. This module is responsible for
 	  communicating WLAN on/off control messages to FW over QMI channel.
 	  It is also responsible for handling WLAN PD restart notifications.
+
+config ICNSS2_XIAOMI_BDF
+	bool "Xiaomi board data file selection"
+	depends on ICNSS2 && (MI_HARDWARE_ID = y || MI_HARDWARE_ID = ICNSS2)
+	default y if MACH_XIAOMI
+	help
+	  Pick the WLAN board data file and regulatory database by Xiaomi
+	  hardware project and region (hwid) on Xiaomi SM7325 boards, whose
+	  firmware reports no WLAN board ID and ships Xiaomi named board
+	  data files only.
 
 config ICNSS2_DEBUG
 	bool "ICNSS2 Platform Driver Debug Support"

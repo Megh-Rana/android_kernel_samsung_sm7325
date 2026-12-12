@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config SENSORS_FINGERPRINT
+	tristate "Samsung fingerprint sensor drivers"
+	depends on MACH_SAMSUNG && SPI && OF && GPIOLIB
+	help
+	  fingerprint_sysfs and fingerprint: the Samsung fingerprint sensor
+	  framework of the SM7325 Galaxy devices, ported from their msm-5.4
+	  kernel, with the /sys/class/fingerprint/fingerprint attributes the
+	  Samsung biometrics HAL reads (vendor, name, type_check, position,
+	  rb, adm).
+
+config FINGERPRINT_SECURE
+	bool "Fingerprint sensor on a TrustZone owned SPI bus"
+	depends on SENSORS_FINGERPRINT
+	help
+	  The sensor's SPI controller belongs to the TrustZone fingerprint
+	  trusted application, so the kernel driver binds as a platform
+	  device that only controls the sensor's power, reset and the SPI
+	  clock vote, and does no SPI transfers itself.
+
+config SENSORS_ET7XX
+	bool "Egis ET7xx optical fingerprint sensor"
+	depends on SENSORS_FINGERPRINT
+	help
+	  The Egis ET713 under-display optical fingerprint sensor of the
+	  Galaxy A52s 5G ("etspi,et7xx"), with the /dev/esfp0 ioctl
+	  interface of the Egis HAL.

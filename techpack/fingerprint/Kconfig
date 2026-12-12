@@ -8,3 +8,5 @@ config FINGERPRINT_GOODIX_FOD
 	  (protocol 25) the Goodix HAL uses to reset and arm the sensor; the
 	  captures run in TrustZone. The sensor rail ("l11c_vdd-supply", or
 	  "l3c_vdd-supply") is kept on from probe, as on stock.
+
+source "techpack/fingerprint/et7xx/Kconfig"

@@ -196,6 +196,9 @@ static int cam_ois_i2c_driver_probe(struct i2c_client *client)
 	int                          rc = 0;
 	struct cam_ois_ctrl_t       *o_ctrl = NULL;
 	struct cam_ois_soc_private  *soc_private = NULL;
+#if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
+	int i = 0;
+#endif
 
 	if (client == NULL) {
 		CAM_ERR(CAM_OIS, "Invalid Args client: %pK", client);
@@ -230,6 +233,14 @@ static int cam_ois_i2c_driver_probe(struct i2c_client *client)
 	}
 
 	o_ctrl->soc_info.soc_private = soc_private;
+#if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
+
+	INIT_LIST_HEAD(&(o_ctrl->i2c_init_data.list_head));
+	INIT_LIST_HEAD(&(o_ctrl->i2c_calib_data.list_head));
+	INIT_LIST_HEAD(&(o_ctrl->i2c_mode_data.list_head));
+	INIT_LIST_HEAD(&(o_ctrl->i2c_time_data.list_head));
+	mutex_init(&(o_ctrl->ois_mutex));
+#endif
 	rc = cam_ois_driver_soc_init(o_ctrl);
 	if (rc) {
 		CAM_ERR(CAM_OIS, "failed: cam_sensor_parse_dt rc %d", rc);
@@ -241,6 +252,43 @@ static int cam_ois_i2c_driver_probe(struct i2c_client *client)
 		goto soc_free;
 
 	o_ctrl->cam_ois_state = CAM_OIS_INIT;
+
+#if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
+	for (i = 0; i < MAX_BRIDGE_COUNT; i++)
+		o_ctrl->bridge_intf[i].device_hdl = -1;
+	o_ctrl->bridge_cnt = 0;
+	o_ctrl->start_cnt = 0;
+
+	o_ctrl->is_power_up = false;
+	o_ctrl->is_servo_on = false;
+
+	o_ctrl->gyro_raw_x = 0;
+	o_ctrl->gyro_raw_y = 0;
+#if defined(CONFIG_SAMSUNG_OIS_Z_AXIS_CAL)
+	o_ctrl->gyro_raw_z = 0;
+#endif
+	o_ctrl->efs_cal    = 0;
+
+	mutex_init(&(o_ctrl->ois_mode_mutex));
+	o_ctrl->is_thread_started = false;
+	o_ctrl->ois_thread = NULL;
+	INIT_LIST_HEAD(&(o_ctrl->i2c_mode_data.list_head));
+	INIT_LIST_HEAD(&(o_ctrl->i2c_time_data.list_head));
+	INIT_LIST_HEAD(&(o_ctrl->list_head_thread.list));
+	init_waitqueue_head(&(o_ctrl->wait));
+	spin_lock_init(&(o_ctrl->thread_spinlock));
+	mutex_init(&(o_ctrl->i2c_init_data_mutex));
+	mutex_init(&(o_ctrl->i2c_mode_data_mutex));
+	mutex_init(&(o_ctrl->i2c_time_data_mutex));
+
+	g_o_ctrl = o_ctrl;
+
+	ois_reset.core = o_ctrl;
+	ois_reset.ois_func = &cam_ois_reset;
+#if IS_ENABLED(CONFIG_ADSP_FACTORY)
+	ois_reset_register(&ois_reset);
+#endif
+#endif
 
 	return rc;
 
@@ -624,6 +672,7 @@ static struct i2c_driver cam_ois_i2c_driver = {
 	.remove = cam_ois_i2c_driver_remove,
 	.driver = {
 		.name = "msm_ois",
+		.of_match_table = cam_ois_dt_match,
 	},
 };
 

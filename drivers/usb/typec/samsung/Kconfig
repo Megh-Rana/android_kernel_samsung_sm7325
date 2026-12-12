@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config PDIC_NOTIFIER
+	tristate "Samsung PDIC notifier"
+	depends on MACH_SAMSUNG_SM7325 && I2C && DRV_SAMSUNG
+	depends on SWITCH || !SWITCH
+	depends on USB_NOTIFY_LAYER || !USB_NOTIFY_LAYER
+	help
+	  pdic_notifier_module: the Samsung USB Type-C PD controller (PDIC)
+	  notifier of the SM7325 Galaxy devices, ported from their msm-5.4
+	  kernel. It reports attach, role, rid, water and PD events from the
+	  PD controller driver to the MUIC, battery and USB drivers, and
+	  offers /sys/class/sec/ccic (lpm_mode, water, usbpd_ids, ...) and
+	  the ccic_dock switch that the Samsung framework and factory tools
+	  use.
+
+config PDIC_USE_MODULE_PARAM
+	bool "Samsung PDIC boot parameters as module parameters"
+	depends on PDIC_NOTIFIER
+	help
+	  Take the low power charging and factory mode state only from the
+	  pdic_param_lpcharge and pdic_param_factory_mode module parameters
+	  and, when built in, the androidboot.mode and f_mode boot
+	  arguments, instead of from the lpcharge and factory_mode values
+	  that sec_mparam exports.
+
+config USB_TYPEC_MANAGER_NOTIFIER
+	tristate "Samsung USB Type-C manager"
+	depends on PDIC_NOTIFIER && MUIC_NOTIFIER
+	depends on USB_NOTIFY_LAYER || !USB_NOTIFY_LAYER
+	depends on VBUS_NOTIFIER || !VBUS_NOTIFIER
+	help
+	  usb_typec_manager: the Samsung Type-C manager of the SM7325 Galaxy
+	  devices, ported from their msm-5.4 kernel. It merges the PDIC,
+	  MUIC and VBUS events into one attach state for the battery and USB
+	  drivers and offers /sys/class/sec/typec_manager for the Samsung
+	  framework.
+
+config IF_CB_MANAGER
+	tristate "Samsung interface callback manager"
+	depends on MACH_SAMSUNG_SM7325
+	help
+	  if_cb_manager: the callback registry of the SM7325 Galaxy devices,
+	  ported from their msm-5.4 kernel, that lets the MUIC and Type-C
+	  drivers call each other without a module dependency. It has no
+	  user interface of its own.
+
+config PDIC_SM5714
+	tristate "Silicon Mitus SM5714 USB Type-C PD controller"
+	depends on PDIC_NOTIFIER && OF && GPIOLIB
+	depends on IF_CB_MANAGER || !IF_CB_MANAGER
+	depends on CHARGER_SM5714 || !CHARGER_SM5714
+	depends on USB_NOTIFY_LAYER || !USB_NOTIFY_LAYER
+	depends on VBUS_NOTIFIER || !VBUS_NOTIFIER
+	help
+	  pdic_sm5714: the Type-C and USB Power Delivery controller of the
+	  SM5714 interface PMIC on the SM7325 Galaxy devices, ported from
+	  their msm-5.4 kernel. It binds "sm5714-usbpd", runs the Type-C
+	  and PD policy engines, registers a Type-C port in /sys/class/typec
+	  and reports through the PDIC notifier.
+
+config SM5714_FACTORY_MODE
+	bool "SM5714 PD controller factory mode"
+	depends on PDIC_SM5714
+	help
+	  Support the factory JIG cables and the factory test mode of the
+	  SM5714 PD controller.
+
+config SM5714_WATER_DETECTION_ENABLE
+	bool "SM5714 water detection"
+	depends on PDIC_SM5714
+	help
+	  Detect water in the Type-C connector with the SM5714 and report
+	  it through the PDIC notifier and /sys/class/sec/ccic/water.
+
+config SM5714_SUPPORT_SBU
+	bool "SM5714 SBU line handling"
+	depends on PDIC_SM5714
+	help
+	  Use the SM5714 SBU line detection for water detection and
+	  accessory identification.

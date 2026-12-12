@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+#include <dt-bindings/clock/qcom,dispcc-sc7280.h>
+#include "dsi-panel-s6e3fc3-ams646yd01-dsc-cmd.dtsi"
+
+&mdss_mdp {
+	connectors = <&smmu_sde_unsec &smmu_sde_sec &sde_wb &sde_dsi &sde_rscc>;
+};
+
+&soc {
+	sde_wb: qcom,wb-display@0 {
+		compatible = "qcom,wb-display";
+		cell-index = <0>;
+		label = "wb_display";
+	};
+
+	sde_dsi: qcom,dsi-display-primary {
+		compatible = "qcom,dsi-display";
+		label = "primary";
+
+		qcom,dsi-ctrl = <&mdss_dsi0>;
+		qcom,dsi-phy = <&mdss_dsi_phy0>;
+		qcom,mdp = <&mdss_mdp>;
+
+		clocks = <&mdss_dsi_phy0 0>,
+			 <&mdss_dsi_phy0 1>,
+			 <&dispcc DISP_CC_MDSS_MDP_CLK>;
+		clock-names = "pll_byte_clk0", "pll_dsi_clk0", "mdp_core_clk";
+
+		pinctrl-names = "panel_active", "panel_suspend";
+		pinctrl-0 = <&panel_yd01_reset_active &panel_yd01_te_active
+			     &panel_yd01_ubcon_active &panel_yd01_esd_1_active>;
+		pinctrl-1 = <&panel_yd01_reset_suspend &panel_yd01_te_suspend
+			     &panel_yd01_ubcon_suspend &panel_yd01_esd_1_suspend>;
+
+		qcom,platform-te-gpio = <&tlmm 80 0>;
+		qcom,panel-te-source = <0>;
+
+		vddio-supply = <&L8C>;
+		panel_vci-supply = <&L13C>;
+		panel_vddi-supply = <&L8C>;
+
+		qcom,dsi-default-panel = <&ss_dsi_panel_S6E3FC3_AMS646YD01_LO_FHD>;
+	};
+};
+
+&ss_dsi_panel_S6E3FC3_AMS646YD01_LO_FHD {
+	qcom,dsi-select-clocks = "pll_byte_clk0", "pll_dsi_clk0";
+	qcom,platform-te-gpio = <&tlmm 80 0>;
+	qcom,platform-reset-gpio = <&tlmm 44 0>;
+};

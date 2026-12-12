@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+&soc {
+	usb_noti: usb-notifier {
+		compatible = "samsung,usb-notifier";
+		qcom,disable_control_en = <1>;
+		qcom,unsupport_host_en = <0>;
+		usb-role-switch = <&usb0>;
+	};
+};
+
+&usb0 {
+	dwc3@a600000 {
+		maximum-speed = "high-speed";
+	};
+};

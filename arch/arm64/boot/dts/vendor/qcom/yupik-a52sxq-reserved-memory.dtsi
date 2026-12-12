@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+/delete-node/ &pil_cvp_mem;
+/delete-node/ &video_mem;
+
+&pil_adsp_mem {
+	reg = <0x0 0x84700000 0x0 0x4800000>;
+};
+
+&cdsp_secure_heap_mem {
+	status = "disabled";
+};
+
+&reserved_memory {
+	video_mem: cvp@8b200000 {
+		no-map;
+		reg = <0x0 0x8b200000 0x0 0x500000>;
+	};
+
+	dummy_mem: dummy_mem {
+		reg = <0x0 0x9c700000 0x0 0x100000>;
+		no-map;
+	};
+};
+
+&removed_mem {
+	reg = <0x0 0xc0000000 0x0 0x6a00000>;
+};
+
+&pil_trustedvm_mem {
+	status = "disabled";
+};
+
+&qseecom_mem {
+	size = <0x0 0x1c00000>;
+};
+
+&qseecom_ta_mem {
+	size = <0x0 0x1000000>;
+};
+
+&soc {
+	qcom,trustedvm@d0800000 {
+		status = "disabled";
+	};
+
+	qcom,guestvm_loader {
+		status = "disabled";
+	};
+
+	qcom,svm_neuron_block {
+		status = "disabled";
+	};
+
+	qrtr-haven {
+		status = "disabled";
+	};
+
+	qcom,ion {
+		qcom,ion-heap@14 {
+			status = "disabled";
+		};
+	};
+};
+
+/delete-node/ &ramoops_mem;
+
+&reserved_memory {
+	ramoops_mem: ramoops@f0b00000 {
+		compatible = "ramoops";
+		reg = <0x0 0xf0b00000 0x0 0x100000>;
+		record-size = <0x40000>;
+		console-size = <0x40000>;
+		ftrace-size = <0x40000>;
+		pmsg-size = <0x40000>;
+	};
+};
+
+&soc {
+	/delete-node/ qcom_ramoops;
+};
+
+/delete-node/ &kinfo_mem;
+/delete-node/ &va_md_mem;
+/delete-node/ &dump_mem;
+
+&soc {
+	/delete-node/ google,debug-kinfo;
+	/delete-node/ va_mini_dump;
+
+	mem_dump {
+		/delete-property/ memory-region;
+		status = "disabled";
+	};
+};

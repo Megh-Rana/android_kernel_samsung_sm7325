@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+/dts-v1/;
+/plugin/;
+
+#include "a52sxq-sm7325.dtsi"
+
+/ {
+	model = "Samsung A52SXQ PROJECT (board-id,02)";
+	compatible = "qcom,yupik-idp", "qcom,yupik", "qcom,idp";
+	qcom,msm-id = <0x1db 0x10000>, <0x203 0x10000>;
+	qcom,board-id = <0x22 0x2>;
+	dtbo-version = <0x0>;
+};

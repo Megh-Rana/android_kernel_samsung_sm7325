@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+&mdss_mdp {
+	ss_dsi_panel_S6E3FC3_AMS646YD01_LO_FHD: ss_dsi_panel_S6E3FC3_AMS646YD01_LO_FHD {
+		qcom,mdss-dsi-panel-name = "ss_dsi_panel_S6E3FC3_AMS646YD01_LO_FHD";
+		label = "ss_dsi_panel_S6E3FC3_AMS646YD01_LO_FHD";
+		qcom,mdss-dsi-panel-type = "dsi_cmd_mode";
+		qcom,mdss-dsi-virtual-channel-id = <0>;
+		qcom,mdss-dsi-stream = <0>;
+		qcom,mdss-dsi-bpp = <24>;
+		qcom,mdss-dsi-color-order = "rgb_swap_rgb";
+		qcom,mdss-dsi-underflow-color = <0xff>;
+		qcom,mdss-dsi-border-color = <0>;
+		qcom,mdss-dsi-pixel-packing = "loose";
+
+		qcom,dsi-ctrl-num = <0>;
+		qcom,dsi-phy-num = <0>;
+
+		qcom,mdss-dsi-lane-map = "lane_map_0123";
+		qcom,mdss-dsi-lane-0-state;
+		qcom,mdss-dsi-lane-1-state;
+		qcom,mdss-dsi-lane-2-state;
+		qcom,mdss-dsi-lane-3-state;
+		qcom,mdss-dsi-dma-trigger = "trigger_sw";
+		qcom,mdss-dsi-mdp-trigger = "none";
+		qcom,mdss-dsi-reset-sequence = <0 10>, <1 10>;
+		qcom,mdss-dsi-t-clk-post = <0x10>;
+		qcom,mdss-dsi-t-clk-pre = <0x3e>;
+		qcom,mdss-pan-physical-width-dimension = <67>;
+		qcom,mdss-pan-physical-height-dimension = <150>;
+		qcom,mdss-dsi-te-pin-select = <1>;
+		qcom,mdss-dsi-wr-mem-start = <0x2c>;
+		qcom,mdss-dsi-wr-mem-continue = <0x3c>;
+		qcom,mdss-dsi-te-dcs-command = <1>;
+		qcom,mdss-dsi-tx-eot-append;
+		qcom,mdss-dsi-rx-eot-ignore;
+		qcom,mdss-dsi-lp11-init;
+		qcom,ulps-enabled;
+
+		qcom,mdss-dsi-bl-pmic-control-type = "bl_ctrl_dcs";
+		qcom,mdss-dsi-bl-min-level = <1>;
+		qcom,mdss-dsi-bl-max-level = <486>;
+		qcom,mdss-brightness-max-level = <486>;
+
+		qcom,panel-supply-entries {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			qcom,panel-supply-entry@0 {
+				reg = <0>;
+				qcom,supply-name = "panel_vci";
+				qcom,supply-min-voltage = <3000000>;
+				qcom,supply-max-voltage = <3000000>;
+				qcom,supply-enable-load = <100000>;
+				qcom,supply-disable-load = <100>;
+				qcom,supply-pre-on-sleep = <0>;
+				qcom,supply-post-on-sleep = <0>;
+				qcom,supply-pre-off-sleep = <0>;
+			};
+
+			qcom,panel-supply-entry@1 {
+				reg = <1>;
+				qcom,supply-name = "panel_vddi";
+				qcom,supply-min-voltage = <1800000>;
+				qcom,supply-max-voltage = <1800000>;
+				qcom,supply-enable-load = <100000>;
+				qcom,supply-disable-load = <100>;
+				qcom,supply-pre-on-sleep = <0>;
+				qcom,supply-post-on-sleep = <0>;
+				qcom,supply-pre-off-sleep = <2>;
+			};
+		};
+
+		qcom,mdss-dsi-display-timings {
+			timing@0 {
+				qcom,mdss-dsi-panel-framerate = <60>;
+				qcom,mdss-dsi-panel-width = <1080>;
+				qcom,mdss-dsi-panel-height = <2400>;
+				qcom,mdss-dsi-h-front-porch = <80>;
+				qcom,mdss-dsi-h-back-porch = <88>;
+				qcom,mdss-dsi-h-pulse-width = <84>;
+				qcom,mdss-dsi-h-sync-skew = <0>;
+				qcom,mdss-dsi-v-back-porch = <2>;
+				qcom,mdss-dsi-v-front-porch = <16>;
+				qcom,mdss-dsi-v-pulse-width = <2>;
+				qcom,mdss-dsi-panel-clockrate = <1108000000>;
+				qcom,mdss-mdp-transfer-time-us = <15866>;
+				qcom,mdss-dsi-t-clk-post = <0x1a>;
+				qcom,mdss-dsi-t-clk-pre = <0x1f>;
+				qcom,mdss-dsi-panel-phy-timings = [00 24 0a 0a 26 24 0a 0a 09 02 04 00 1f 1a];
+				qcom,mdss-dsi-on-command = [
+					05 01 00 00 1e 00 02 11 00
+					29 00 00 00 00 00 03 f0 5a 5a
+					29 00 00 00 00 00 2a f2 00 05 0e 58 54 01 0c 00 04 26 e4 2f b0 0c 09
+						74 26 e4 0c 00 04 10 00 10 26 a8 10 00 10 10 3c
+						10 00 40 30 c8 00 c8 00 00 ce
+					29 00 00 00 00 00 02 35 00
+					29 00 00 00 00 00 05 2a 00 00 04 37
+					29 00 00 00 00 00 05 2b 00 00 09 5f
+					29 00 00 00 00 00 02 e5 15
+					29 00 00 00 00 00 04 ed 44 4c 20
+					29 00 00 00 00 00 04 b0 00 04 f2
+					29 00 00 00 00 00 02 f2 54
+					29 00 00 00 00 00 03 cc 5c 51
+					07 01 00 00 00 00 01 01
+					0a 01 00 00 00 00 59 11 00 00 89 30 80 09 60 04 38 00 28 02 1c 02 1c
+						02 00 02 0e 00 20 03 dd 00 07 00 0c 02 77 02 8b
+						18 00 10 f0 03 0c 20 00 06 0b 0b 33 0e 1c 2a 38
+						46 54 62 69 70 77 79 7b 7d 7e 01 02 01 00 09 40
+						09 be 19 fc 19 fa 19 f8 1a 38 1a 78 1a b6 2a f6
+						2b 34 2b 74 3b 74 63 f4 00
+					29 00 00 00 00 00 04 b0 00 27 f2
+					29 00 00 00 00 00 02 f2 00
+					29 00 00 00 00 00 04 b0 00 2e f2
+					29 00 00 00 00 00 02 f2 55
+					29 00 00 00 00 00 04 b0 00 92 63
+					29 00 00 00 00 00 02 63 08
+					29 00 00 00 00 00 02 f7 0f
+					29 01 00 00 5a 00 03 f0 a5 a5
+				];
+				qcom,mdss-dsi-off-command = [
+					29 00 00 00 00 00 03 9f a5 a5
+					05 01 00 00 14 00 02 28 00
+					05 01 00 00 78 00 02 10 00
+					29 01 00 00 00 00 03 9f 5a 5a
+				];
+				qcom,mdss-dsi-post-panel-on-command = [
+					29 00 00 00 00 00 03 9f a5 a5
+					05 00 00 00 00 00 02 29 00
+					29 01 00 00 00 00 03 9f 5a 5a
+				];
+				qcom,mdss-dsi-on-command-state = "dsi_hs_mode";
+				qcom,mdss-dsi-off-command-state = "dsi_hs_mode";
+				qcom,mdss-dsi-post-on-command-state = "dsi_hs_mode";
+				qcom,compression-mode = "dsc";
+				qcom,mdss-dsc-version = <0x11>;
+				qcom,mdss-dsc-scr-version = <0x0>;
+				qcom,mdss-dsc-slice-height = <40>;
+				qcom,mdss-dsc-slice-width = <540>;
+				qcom,mdss-dsc-slice-per-pkt = <1>;
+				qcom,mdss-dsc-bit-per-component = <8>;
+				qcom,mdss-dsc-bit-per-pixel = <8>;
+				qcom,mdss-dsc-block-prediction-enable;
+				qcom,mdss-pps-delay-ms = <0>;
+				qcom,panel-roi-alignment = <1080 40 1080 40 1080 40>;
+				qcom,display-topology = <1 1 1>;
+				qcom,default-topology-index = <0>;
+			};
+
+			timing@1 {
+				qcom,mdss-dsi-panel-framerate = <120>;
+				qcom,mdss-dsi-panel-width = <1080>;
+				qcom,mdss-dsi-panel-height = <2400>;
+				qcom,mdss-dsi-h-front-porch = <80>;
+				qcom,mdss-dsi-h-back-porch = <88>;
+				qcom,mdss-dsi-h-pulse-width = <84>;
+				qcom,mdss-dsi-h-sync-skew = <0>;
+				qcom,mdss-dsi-v-back-porch = <2>;
+				qcom,mdss-dsi-v-front-porch = <15>;
+				qcom,mdss-dsi-v-pulse-width = <2>;
+				qcom,mdss-dsi-panel-clockrate = <1108000000>;
+				qcom,mdss-mdp-transfer-time-us = <7533>;
+				qcom,mdss-dsi-t-clk-post = <0x1a>;
+				qcom,mdss-dsi-t-clk-pre = <0x1f>;
+				qcom,mdss-dsi-panel-phy-timings = [00 24 0a 0a 26 24 0a 0a 09 02 04 00 1f 1a];
+				qcom,mdss-dsi-on-command = [
+					05 01 00 00 1e 00 02 11 00
+					29 00 00 00 00 00 03 f0 5a 5a
+					29 00 00 00 00 00 2a f2 00 05 0e 58 54 01 0c 00 04 26 e4 2f b0 0c 09
+						74 26 e4 0c 00 04 10 00 10 26 a8 10 00 10 10 34
+						10 00 40 30 c8 00 c8 00 00 ce
+					29 00 00 00 00 00 02 35 00
+					29 00 00 00 00 00 05 2a 00 00 04 37
+					29 00 00 00 00 00 05 2b 00 00 09 5f
+					29 00 00 00 00 00 02 e5 15
+					29 00 00 00 00 00 04 ed 44 4c 20
+					29 00 00 00 00 00 04 b0 00 04 f2
+					29 00 00 00 00 00 02 f2 54
+					29 00 00 00 00 00 03 cc 5c 51
+					07 01 00 00 00 00 01 01
+					0a 01 00 00 00 00 59 11 00 00 89 30 80 09 60 04 38 00 28 02 1c 02 1c
+						02 00 02 0e 00 20 03 dd 00 07 00 0c 02 77 02 8b
+						18 00 10 f0 03 0c 20 00 06 0b 0b 33 0e 1c 2a 38
+						46 54 62 69 70 77 79 7b 7d 7e 01 02 01 00 09 40
+						09 be 19 fc 19 fa 19 f8 1a 38 1a 78 1a b6 2a f6
+						2b 34 2b 74 3b 74 63 f4 00
+					29 00 00 00 00 00 04 b0 00 27 f2
+					29 00 00 00 00 00 02 f2 00
+					29 00 00 00 00 00 04 b0 00 2e f2
+					29 00 00 00 00 00 02 f2 55
+					29 00 00 00 00 00 04 b0 00 92 63
+					29 00 00 00 00 00 02 63 08
+					29 00 00 00 00 00 02 f7 0f
+					29 01 00 00 5a 00 03 f0 a5 a5
+				];
+				qcom,mdss-dsi-off-command = [
+					29 00 00 00 00 00 03 9f a5 a5
+					05 01 00 00 14 00 02 28 00
+					05 01 00 00 78 00 02 10 00
+					29 01 00 00 00 00 03 9f 5a 5a
+				];
+				qcom,mdss-dsi-post-panel-on-command = [
+					29 00 00 00 00 00 03 9f a5 a5
+					05 00 00 00 00 00 02 29 00
+					29 01 00 00 00 00 03 9f 5a 5a
+				];
+				qcom,mdss-dsi-on-command-state = "dsi_hs_mode";
+				qcom,mdss-dsi-off-command-state = "dsi_hs_mode";
+				qcom,mdss-dsi-post-on-command-state = "dsi_hs_mode";
+				qcom,compression-mode = "dsc";
+				qcom,mdss-dsc-version = <0x11>;
+				qcom,mdss-dsc-scr-version = <0x0>;
+				qcom,mdss-dsc-slice-height = <40>;
+				qcom,mdss-dsc-slice-width = <540>;
+				qcom,mdss-dsc-slice-per-pkt = <1>;
+				qcom,mdss-dsc-bit-per-component = <8>;
+				qcom,mdss-dsc-bit-per-pixel = <8>;
+				qcom,mdss-dsc-block-prediction-enable;
+				qcom,mdss-pps-delay-ms = <0>;
+				qcom,panel-roi-alignment = <1080 40 1080 40 1080 40>;
+				qcom,display-topology = <1 1 1>;
+				qcom,default-topology-index = <0>;
+			};
+		};
+	};
+};

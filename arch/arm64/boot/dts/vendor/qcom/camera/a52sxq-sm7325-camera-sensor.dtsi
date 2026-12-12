@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+&soc {
+	qcom,cam-res-mgr {
+		compatible = "qcom,cam-res-mgr";
+		status = "ok";
+	};
+};

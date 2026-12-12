@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+&smd {
+	fixed_regulator1: fixed_regulator@1 {
+		compatible = "regulator-fixed";
+		regulator-name = "fixed_regulator1";
+		gpio = <&tlmm 42 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ldo_gpio1>;
+		enable-active-high;
+	};
+};
+
+&qupv3_se9_i2c {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	qcom,clk-freq-out = <1000000>;
+	pinctrl-1 = <&nfc_i2c_scl_sleep &nfc_i2c_sda_sleep>;
+
+	sec-nfc@27 {
+		compatible = "sec-nfc";
+		reg = <0x27>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <41 0>;
+		sec-nfc,irq-gpio = <&tlmm 41 0>;
+		sec-nfc,ven-gpio = <&tlmm 38 0>;
+		sec-nfc,firm-gpio = <&tlmm 40 0>;
+		sec-nfc,clk_req-gpio = <&tlmm 39 0>;
+		sec-nfc,clk_req_wake;
+		sec-nfc,ldo_control;
+		nfc_pvdd-supply = <&fixed_regulator1>;
+		sec-nfc,bootloader_ver = <6>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&nfc_clk_req_gpio &nfc_irq_gpio &nfc_ven_gpio &nfc_firm_gpio>;
+	};
+};

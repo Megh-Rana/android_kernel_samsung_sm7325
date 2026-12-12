@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/iio/qcom,spmi-vadc.h>
+#include "yupik-pmic-overlay.dtsi"
+
+&pm8008i {
+	status = "disabled";
+};
+
+&pm8008j {
+	status = "disabled";
+};
+
+&L3C {
+	regulator-name = "VDD_BTP_3P3";
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	qcom,init-voltage = <3300000>;
+};
+
+&L7C {
+	regulator-min-microvolt = <3000000>;
+	regulator-max-microvolt = <3000000>;
+	regulator-boot-on;
+};
+
+&L8C {
+	regulator-name = "panel_vddi";
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	regulator-boot-on;
+};
+
+&L12C {
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	qcom,init-voltage = <1800000>;
+	regulator-always-on;
+};
+
+&L13C {
+	regulator-name = "panel_vci";
+	regulator-min-microvolt = <3000000>;
+	regulator-max-microvolt = <3000000>;
+	regulator-boot-on;
+};
+
+&S1B {
+	regulator-min-microvolt = <1856000>;
+};
+
+&apps_rsc_drv2 {
+	rpmh-regulator-ldoc6 {
+		qcom,mode-threshold-currents = <0 10000>;
+	};
+};
+
+&pm7325_gpios {
+	bat_thm {
+		bat_thm_default: bat_thm_default {
+			pins = "gpio3";
+			function = "normal";
+			bias-high-impedance;
+		};
+	};
+
+	chg_thm {
+		chg_thm_default: chg_thm_default {
+			pins = "gpio2";
+			function = "normal";
+			bias-high-impedance;
+		};
+	};
+};
+
+&pmk8350_vadc {
+	pm7325_sdm_skin_therm {
+		status = "disabled";
+	};
+
+	ap_therm {
+		reg = <PM7325_ADC7_AMUX_THM3_100K_PU>;
+		label = "ap_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+		qcom,scale-fn-type = <ADC_SCALE_HW_CALIB_DEFAULT>;
+	};
+
+	pa_therm {
+		reg = <PM7325_ADC7_AMUX_THM5_100K_PU>;
+		label = "pa_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+		qcom,scale-fn-type = <ADC_SCALE_HW_CALIB_DEFAULT>;
+	};
+
+	wf_therm {
+		reg = <PM7325_ADC7_GPIO3_100K_PU>;
+		label = "wf_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+		qcom,scale-fn-type = <ADC_SCALE_HW_CALIB_DEFAULT>;
+	};
+
+	bat_thm {
+		reg = <PM7325_ADC7_GPIO2_100K_PU>;
+		label = "bat_thm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+		qcom,scale-fn-type = <ADC_SCALE_HW_CALIB_DEFAULT>;
+	};
+
+	chg_thm {
+		reg = <PM7325_ADC7_GPIO1_100K_PU>;
+		label = "chg_thm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,pre-scaling = <1 1>;
+		qcom,scale-fn-type = <ADC_SCALE_HW_CALIB_DEFAULT>;
+	};
+};
+
+&pmk8350_adc_tm {
+	pm7325_sdm_skin_therm {
+		status = "disabled";
+	};
+};
+
+&{/} {
+	reboot-mode {
+		compatible = "nvmem-reboot-mode";
+		nvmem-cells = <&restart_reason>;
+		nvmem-cell-names = "reboot-mode";
+		mode-download = <0x15>;
+	};
+};

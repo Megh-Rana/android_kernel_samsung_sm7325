@@ -80,3 +80,8 @@
 	us_prox_iio: us-prox-iio {
 	};
 };
+
+&usb_qmp_dp_phy {
+	pinctrl-names = "default";
+	pinctrl-0 = <&usb3phy_portselect_default>;
+};

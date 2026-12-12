@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config BATTERY_SAMSUNG
+	tristate "Samsung battery driver"
+	depends on MACH_SAMSUNG_SM7325 && OF && IIO && SEC_MPARAM
+	depends on SEC_PD || !SEC_PD
+	depends on MUIC_NOTIFIER || !MUIC_NOTIFIER
+	depends on USB_TYPEC_MANAGER_NOTIFIER || !USB_TYPEC_MANAGER_NOTIFIER
+	help
+	  sec-battery: the Samsung battery and charging manager of the SM7325
+	  Galaxy devices, ported from their msm-5.4 kernel. It binds
+	  "samsung,sec-battery", runs charging, temperature, aging and
+	  full-charge policy over the charger, fuel gauge and direct charger
+	  drivers, and registers the battery, usb, ac, wireless, pogo and otg
+	  power supplies with the Samsung attributes in
+	  /sys/class/power_supply/battery (batt_*, store_mode, siop_level,
+	  ...) that the Samsung battery HAL and framework use.
+
+config STEP_CHARGING
+	bool "Samsung step charging"
+	depends on BATTERY_SAMSUNG
+	help
+	  Lower the charging current and float voltage in steps as the
+	  battery voltage or state of charge rises, following the
+	  battery,step_chg_* device tree tables.
+
+config BATTERY_CISD
+	bool "Samsung cell internal short detection"
+	depends on BATTERY_SAMSUNG
+	help
+	  Track charging anomalies (cell internal short, abnormal voltage
+	  drops, overheating, charger errors) and offer them in
+	  /sys/class/power_supply/battery/cisd_* for the Samsung battery
+	  service.
+
+config AFC_CHARGER_MODE
+	bool "Samsung adaptive fast charging"
+	depends on BATTERY_SAMSUNG
+	help
+	  Support Samsung Adaptive Fast Charging (9 V AFC/QC chargers)
+	  in the battery and charger drivers, including the afc_disable
+	  and hv_charger_set controls in /sys/class/power_supply/battery.
+
+config BATTERY_AGE_FORECAST
+	bool "Samsung battery age forecast"
+	depends on BATTERY_SAMSUNG
+	help
+	  Lower the float voltage and full-charge conditions as the battery
+	  cycle count rises, following the battery,age_data device tree
+	  table.
+
+config SUPPORT_HV_CTRL
+	bool "Samsung high voltage charging control"
+	depends on BATTERY_SAMSUNG
+	help
+	  Let the battery driver lower the charger input voltage from 9 V
+	  to 5 V when the screen is on or the device is hot, and restore it
+	  afterwards.
+
+config SEC_PD
+	tristate "Samsung USB PD sink helper"
+	depends on MACH_SAMSUNG_SM7325
+	help
+	  sec_pd: the USB Power Delivery source capability helper of the
+	  SM7325 Galaxy devices, ported from their msm-5.4 kernel. It keeps
+	  the PDO list announced by the PD charger and exports
+	  sec_pd_select_pdo(), sec_pd_select_pps() and related calls that the
+	  battery and direct charger drivers use to request power from the
+	  Type-C driver. It has no user interface of its own.
+
+config DIRECT_CHARGING
+	tristate "Samsung direct charging manager"
+	depends on BATTERY_SAMSUNG
+	help
+	  sec-direct-charger: the direct (switched capacitor) charging
+	  manager of the SM7325 Galaxy devices, ported from their msm-5.4
+	  kernel. It binds "samsung,sec-direct-charger", switches between
+	  the main charger and the PPS direct charger and registers the
+	  sec-direct-charger power supply that the battery driver uses.
+
+config CHARGER_SM5714
+	tristate "Silicon Mitus SM5714 charger"
+	depends on BATTERY_SAMSUNG && MFD_SM5714
+	depends on MUIC_NOTIFIER || !MUIC_NOTIFIER
+	depends on USB_NOTIFY_LAYER || !USB_NOTIFY_LAYER
+	help
+	  sm5714-charger: the switching charger of the SM5714 interface PMIC
+	  on the SM7325 Galaxy devices, ported from their msm-5.4 kernel. It
+	  binds the "samsung,sm5714-charger" node and registers the
+	  sm5714-charger and sm5714-otg power supplies that the battery
+	  driver uses to set charging currents, voltages and OTG VBUS.
+
+config FUELGAUGE_SM5714
+	tristate "Silicon Mitus SM5714 fuel gauge"
+	depends on BATTERY_SAMSUNG && MFD_SM5714
+	help
+	  sm5714_fuelgauge: the fuel gauge of the SM5714 interface PMIC on
+	  the SM7325 Galaxy devices, ported from their msm-5.4 kernel. It
+	  reads its battery model from the sm5714-fuelgauge device tree node
+	  and registers the sm5714-fuelgauge power supply that the battery
+	  driver uses for capacity, voltage, current and temperature.
+
+config CHARGER_PCA9468
+	tristate "NXP PCA9468 direct charger"
+	depends on DIRECT_CHARGING && I2C && OF
+	depends on SEC_PD || !SEC_PD
+	select REGMAP_I2C
+	help
+	  pca9468-charger: the NXP PCA9468 2:1 switched capacitor direct
+	  charger of the SM7325 Galaxy devices, ported from their msm-5.4
+	  kernel. It binds "nxp,pca9468" and registers the pca9468-charger
+	  power supply that the direct charging manager drives over USB PD
+	  PPS.
+
+config SEND_PDMSG_IN_PPS_REQUEST_WORK
+	bool "PCA9468 sends the PPS request periodically"
+	depends on CHARGER_PCA9468
+	help
+	  Let the PCA9468 driver resend the PPS request to the charger from
+	  its own work, for Type-C drivers that do not repeat the PPS
+	  request themselves, as the SM5714 does not.

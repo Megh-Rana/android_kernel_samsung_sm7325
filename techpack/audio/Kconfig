@@ -141,6 +141,15 @@ config SND_SOC_TFA9874
 	  q6afe and the PRI_MI2S_RX feedback routing. Boards without these
 	  amplifiers leave it off.
 
+config SEC_SND_PRIMARY
+	bool "Samsung primary playback on MultiMedia11"
+	depends on SND_SOC_LAHAINA
+	help
+	  The lahaina card front end hw:x,24 as the "MultiMedia11" PCM
+	  playback device on msm-pcm-dsp instead of the Compress4 offload
+	  device, as Samsung's SM7325 kernels build it for their audio HAL,
+	  which plays through MultiMedia11 there.
+
 config SND_SOC_TAS256X
 	tristate "Texas Instruments TAS256x smart amplifier"
 	depends on I2C && SND_SOC_LAHAINA

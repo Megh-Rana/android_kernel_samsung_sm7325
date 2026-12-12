@@ -6317,8 +6317,13 @@ static struct snd_soc_dai_link msm_common_dai_links[] = {
 		SND_SOC_DAILINK_REG(multimedia9),
 	},
 	{/* hw:x,24 */
+#if IS_ENABLED(CONFIG_SEC_SND_PRIMARY)
+		.name = "MultiMedia11",
+		.stream_name = "MultiMedia11",
+#else
 		.name = "Compress4",
 		.stream_name = "Compress4",
+#endif
 		.dynamic = 1,
 		.dpcm_playback = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,

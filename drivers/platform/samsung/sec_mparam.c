@@ -5,6 +5,7 @@
  */
 
 #include <linux/init.h>
+#include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 
@@ -43,6 +44,25 @@ module_param(ccic_info, int, 0444);
 unsigned int __read_mostly charging_mode;
 EXPORT_SYMBOL(charging_mode);
 module_param(charging_mode, uint, 0444);
+
+unsigned int __read_mostly system_rev;
+EXPORT_SYMBOL(system_rev);
+
+static int __init sec_hw_rev_setup(char *p)
+{
+	int ret;
+
+	ret = kstrtouint(p, 0, &system_rev);
+	if (unlikely(ret < 0)) {
+		pr_warn("androidboot.revision is malformed (%s)\n", p);
+		return -EINVAL;
+	}
+
+	pr_info("androidboot.revision %x\n", system_rev);
+
+	return 0;
+}
+early_param("androidboot.revision", sec_hw_rev_setup);
 
 static int __init sec_mparam_init(void)
 {

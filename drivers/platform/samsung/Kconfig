@@ -42,6 +42,7 @@ config SEC_MPARAM
 	  sec_mparam: the sec_mparam.* kernel command line parameters the
 	  Samsung bootloader passes (lpcharge for the power-off charging
 	  boot, fg_reset, factory_mode, pd_disable, charging_mode, ...),
-	  exported for the battery, USB Type-C and NFC drivers.
+	  exported for the battery, USB Type-C and NFC drivers, and the
+	  board revision of androidboot.revision as system_rev.
 
 endmenu

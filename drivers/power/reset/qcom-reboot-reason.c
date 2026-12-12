@@ -38,6 +38,8 @@ struct qcom_reboot_reason {
 	struct notifier_block panic_nb;
 	struct notifier_block restart_nb;
 	struct nvmem_cell *nvmem_cell;
+	u8 normal_reason;
+	u8 panic_reason;
 	/* Direct SDAM access for atomic context, see qcom_reboot_reason_atomic_init() */
 	struct regmap *regmap;
 	unsigned int reg;
@@ -58,7 +60,6 @@ static const struct poweroff_reason reasons[] = {
 	{ "dm-verity device corrupted",	0x04 },
 	{ "dm-verity enforcing",	0x05 },
 	{ "keys clear",			0x06 },
-	{ "panic",			RESTART_REASON_PANIC },
 	{}
 };
 
@@ -167,9 +168,11 @@ static int qcom_reboot_reason_reboot(struct notifier_block *this,
 	struct qcom_reboot_reason *reboot = container_of(this,
 		struct qcom_reboot_reason, reboot_nb);
 	const struct poweroff_reason *reason;
-	unsigned char pon_reason = RESTART_REASON_NORMAL;
+	unsigned char pon_reason = reboot->normal_reason;
 
-	if (cmd) {
+	if (cmd && !strcmp(cmd, "panic")) {
+		pon_reason = reboot->panic_reason;
+	} else if (cmd) {
 		for (reason = reasons; reason->cmd; reason++) {
 			if (!strcmp(cmd, reason->cmd)) {
 				pon_reason = reason->pon_reason;
@@ -211,7 +214,7 @@ static int qcom_reboot_reason_panic(struct notifier_block *this,
 	struct qcom_reboot_reason *reboot = container_of(this,
 		struct qcom_reboot_reason, panic_nb);
 
-	qcom_reboot_reason_write_atomic(reboot, RESTART_REASON_PANIC);
+	qcom_reboot_reason_write_atomic(reboot, reboot->panic_reason);
 
 	return NOTIFY_DONE;
 }
@@ -226,6 +229,12 @@ static int qcom_reboot_reason_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	reboot->dev = &pdev->dev;
+	reboot->normal_reason = RESTART_REASON_NORMAL;
+	reboot->panic_reason = RESTART_REASON_PANIC;
+	of_property_read_u8(pdev->dev.of_node, "qcom,normal-restart-reason",
+			    &reboot->normal_reason);
+	of_property_read_u8(pdev->dev.of_node, "qcom,panic-restart-reason",
+			    &reboot->panic_reason);
 
 	reboot->nvmem_cell = devm_nvmem_cell_get(reboot->dev, "restart_reason");
 	if (IS_ERR(reboot->nvmem_cell))

@@ -17,3 +17,5 @@ config NXP_NFC_QTI_IOCTL_COMPAT
 	bool
 	depends on NXP_NFC_I2C
 	default y if MACH_XIAOMI_TAOYAO
+
+source "techpack/nfc/sec_nfc/Kconfig"

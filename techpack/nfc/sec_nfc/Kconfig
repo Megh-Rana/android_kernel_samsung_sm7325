@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config SEC_NFC
+	tristate "Samsung S3NRN4V NFC I2C driver"
+	depends on I2C && OF && GPIOLIB && MACH_SAMSUNG
+	help
+	  nfc_sec: the Samsung S3NRN4V/S3NRN82 NFC controller driver of the
+	  SM7325 Galaxy devices, ported from their msm-5.4 kernel. It offers
+	  /dev/sec-nfc to the Samsung NFC HAL, controls the VEN, firmware and
+	  clock request lines and the PVDD supply, and exposes
+	  /sys/class/nfc_sec/nfc_support.
+
+	  To compile this driver as a module, choose M here: the module will
+	  be called nfc_sec.
+
+config SEC_NFC_LOGGER
+	bool "Samsung NFC logger"
+	depends on SEC_NFC && PROC_FS
+	help
+	  Record the NFC driver's state changes and I2C traffic in
+	  /proc/nfclog.
+
+config SEC_NFC_DUPLICATED_IRQ_WQ_QC
+	bool "Samsung NFC IRQ as a non-suspending wakeup line"
+	depends on SEC_NFC
+	help
+	  Request the NFC interrupt with IRQF_NO_SUSPEND instead of marking
+	  it a wakeup source, as the Qualcomm TLMM based SM7325 boards do.

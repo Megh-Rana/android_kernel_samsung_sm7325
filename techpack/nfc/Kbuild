@@ -7,3 +7,4 @@ ccflags-y += -I$(srctree)/techpack/nfc/include/uapi/linux/nfc
 # called nxp-nci too.
 obj-$(CONFIG_NXP_NFC_I2C) += nfc_i2c.o
 nfc_i2c-y := nfc/ese_cold_reset.o nfc/common.o nfc/common_nxp.o nfc/common_qcom.o nfc/i2c_drv.o
+obj-y += sec_nfc/

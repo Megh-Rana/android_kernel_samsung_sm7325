@@ -149,3 +149,13 @@ config SND_SOC_SAMSUNG_MIDAS_WM1811
 	  Say Y if you want to add support for SoC audio on the Midas boards.
 
 endif #SND_SOC_SAMSUNG
+
+config SND_SOC_SAMSUNG_AUDIO
+	tristate "Samsung audio sysfs interface"
+	depends on MACH_SAMSUNG
+	help
+	  The /sys/class/audio class of Samsung phones: the earjack, codec
+	  and amp devices the Samsung audio HAL and services read, with the
+	  callbacks the codec and smart amplifier drivers register for the
+	  jack state, key, microphone ADC, impedance and amplifier big data
+	  (temperature and excursion) attributes.

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config MFD_SM5714
+	tristate "Silicon Mitus SM5714 interface PMIC"
+	depends on MACH_SAMSUNG_SM7325 && I2C && OF && GPIOLIB
+	depends on USB_NOTIFY_LAYER || !USB_NOTIFY_LAYER
+	select MFD_CORE
+	help
+	  mfd_sm5714: the core driver of the Silicon Mitus SM5714 interface
+	  PMIC (charger, fuel gauge, MUIC and Type-C) of the SM7325 Galaxy
+	  devices, ported from their msm-5.4 kernel. It binds
+	  "siliconmitus,sm5714mfd", creates the fuel gauge and MUIC I2C
+	  clients, demultiplexes the shared interrupt line and registers the
+	  sm5714-charger, sm5714-fuelgauge and sm5714-muic child devices. It
+	  has no user interface of its own.

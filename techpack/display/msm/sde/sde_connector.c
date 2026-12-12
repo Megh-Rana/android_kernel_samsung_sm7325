@@ -28,6 +28,9 @@
 #include "msm_lsr_synx.h"
 #include "mi_sde_connector.h"
 #include "sde_uapi_lahaina.h"
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+#include "ss_dsi_panel_common.h"
+#endif
 
 #define BL_NODE_NAME_SIZE 32
 #define HDR10_PLUS_VSIF_TYPE_CODE      0x81
@@ -478,6 +481,11 @@ static int sde_backlight_cooling_cb(struct notifier_block *nb,
 	struct sde_connector *c_conn;
 	struct backlight_device *bd = (struct backlight_device *)data;
 
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	// Do not control brightness from termal sensor
+	SDE_ERROR("bl: thermal max brightness cap:%lu : Do not support\n", val);
+	return 0;
+#endif
 	c_conn = bl_get_data(bd);
 	SDE_DEBUG("bl: thermal max brightness cap:%lu\n", val);
 	c_conn->thermal_max_brightness = val;
@@ -519,7 +527,11 @@ static int sde_backlight_setup(struct sde_connector *c_conn,
 	props.type = BACKLIGHT_RAW;
 	props.power = FB_BLANK_UNBLANK;
 	props.max_brightness = bl_config->brightness_max_level;
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	props.brightness = bl_config->bl_level;
+#else
 	props.brightness = bl_config->brightness_init_level;
+#endif
 	snprintf(bl_node_name, BL_NODE_NAME_SIZE, "panel%u-backlight",
 							display_count);
 	c_conn->bl_device = backlight_device_register(bl_node_name, dev->dev, c_conn,
@@ -901,6 +913,7 @@ void sde_connector_schedule_status_work(struct drm_connector *connector,
 	if (c_conn->ops.check_status &&
 		(info.capabilities & MSM_DISPLAY_ESD_ENABLED)) {
 		if (en) {
+#if !defined(CONFIG_DISPLAY_SAMSUNG)
 			u32 interval;
 
 			/*
@@ -913,6 +926,7 @@ void sde_connector_schedule_status_work(struct drm_connector *connector,
 			/* Schedule ESD status check */
 			schedule_delayed_work(&c_conn->status_work,
 				msecs_to_jiffies(interval));
+#endif
 			c_conn->esd_status_check = true;
 		} else {
 			/* Cancel any pending ESD status check */
@@ -966,7 +980,13 @@ static int _sde_connector_update_power_locked(struct sde_connector *c_conn)
 		(mode == SDE_MODE_DPMS_LP1))
 		c_conn->vrr_cmd_state = VRR_CMD_POWER_ON;
 
+#if !defined(CONFIG_DISPLAY_SAMSUNG) /* QC Original */
 	if (mode != c_conn->last_panel_power_mode && c_conn->ops.set_power) {
+#else /* SS Modify */
+	if (mode != c_conn->last_panel_power_mode && c_conn->ops.set_power
+		&& !(mode == SDE_MODE_DPMS_OFF && c_conn->last_panel_power_mode == SDE_MODE_DPMS_ON)
+		&& !(mode == SDE_MODE_DPMS_ON && c_conn->last_panel_power_mode == SDE_MODE_DPMS_OFF)) {
+#endif
 		display = c_conn->display;
 		set_power = c_conn->ops.set_power;
 
@@ -1105,6 +1125,7 @@ static int _sde_connector_update_dimming_min_bl(struct sde_connector *c_conn,
 	return 0;
 }
 
+#ifndef CONFIG_DISPLAY_SAMSUNG /* to AVOID unexpectable brightness control */
 static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 {
 	struct dsi_display *dsi_display;
@@ -1153,6 +1174,7 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 
 	return rc;
 }
+#endif
 
 static void sde_connector_set_colorspace(struct sde_connector *c_conn)
 {
@@ -1478,10 +1500,12 @@ static int _sde_connector_update_dirty_properties(
 	 * Special handling for postproc properties and
 	 * for updating backlight if any unset backlight level is present
 	 */
+#ifndef CONFIG_DISPLAY_SAMSUNG /* to AVOID unexpectable brightness control */
 	if (c_conn->bl_scale_dirty || c_conn->unset_bl_level) {
 		_sde_connector_update_bl_scale(c_conn);
 		c_conn->bl_scale_dirty = false;
 	}
+#endif
 
 	if ((disp_op == MSM_DISP_OP_HFI) && is_vsync_offset_dirty)
 		msm_property_set_dirty(&c_conn->property_info,
@@ -1628,6 +1652,10 @@ int sde_connector_pre_kickoff(struct drm_connector *connector)
 	struct dsi_display *display = NULL;
 	enum msm_disp_op disp_op;
 	int rc;
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	struct samsung_display_driver_data *vdd;
+	u32 finger_mask_state;
+#endif
 
 	if (!connector) {
 		SDE_ERROR("invalid argument\n");
@@ -1655,6 +1683,19 @@ int sde_connector_pre_kickoff(struct drm_connector *connector)
 
 		/* Set queue_cmd_waits only for DSI connectors */
 		display->queue_cmd_waits = true;
+
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+		/* SAMSUNG_FINGERPRINT */
+		vdd = display->panel->panel_private;
+		finger_mask_state = sde_connector_get_property(c_conn->base.state,
+				CONNECTOR_PROP_FINGERPRINT_MASK);
+		if (finger_mask_state == 0 && vdd->finger_mask == 1) {
+			SDE_ERROR("[FINGER_MASK]updated finger mask mode %d\n", vdd->finger_mask);
+		} else if (finger_mask_state == 1 && vdd->finger_mask == 0) {
+			vdd->finger_mask_updated = false;
+			SDE_ERROR("[FINGER_MASK]updated finger mask mode %d\n", vdd->finger_mask);
+		}
+#endif
 	}
 
 	rc = _sde_connector_update_dirty_properties(connector);
@@ -2020,9 +2061,24 @@ void sde_connector_helper_bridge_enable(struct drm_connector *connector)
 	mi_sde_connector_bridge_enabled(connector);
 
 	if (!sde_in_trusted_vm(sde_kms) && c_conn->bl_device && !display->poms_pending) {
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+		struct samsung_display_driver_data *vdd = display->panel->panel_private;
+#endif
+
 		c_conn->bl_device->props.power = FB_BLANK_UNBLANK;
 		c_conn->bl_device->props.state &= ~BL_CORE_FBBLANK;
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+		if (vdd->vrr.support_vrr_based_bl &&
+				(vdd->vrr.running_vrr_mdp || vdd->vrr.running_vrr)) {
+			LCD_INFO(vdd, "skip & backup props.brightness = %d during VRR\n",
+					c_conn->bl_device->props.brightness);
+			vdd->br_info.common_br.bl_level = c_conn->bl_device->props.brightness;
+		} else {
+			backlight_update_status(c_conn->bl_device);
+		}
+#else
 		backlight_update_status(c_conn->bl_device);
+#endif
 	}
 }
 
@@ -4211,6 +4267,15 @@ void sde_connector_report_panel_dead(struct sde_connector *conn,
 	SDE_EVT32(SDE_EVTLOG_ERROR);
 	conn->panel_dead = true;
 
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	if (conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
+		struct dsi_display *display = conn->display;
+		struct samsung_display_driver_data *vdd = display->panel->panel_private;
+
+		vdd->panel_dead = true;
+	}
+#endif
+
 	if (sde_connector_get_disp_op(&conn->base) != MSM_DISP_OP_HFI)
 		sde_encoder_display_failure_notification(conn->encoder, skip_pre_kickoff);
 
@@ -4273,8 +4338,13 @@ int sde_connector_esd_status(struct drm_connector *conn)
 		mutex_unlock(&sde_conn->lock);
 		return -ETIMEDOUT;
 	}
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	ret = sde_conn->ops.check_status(&sde_conn->base,
+					 sde_conn->display, false);
+#else
 	ret = sde_conn->ops.check_status(&sde_conn->base,
 					 sde_conn->display, true);
+#endif
 	mutex_unlock(&sde_conn->lock);
 
 	if (ret <= 0) {
@@ -4318,16 +4388,20 @@ static void sde_connector_check_status_work(struct work_struct *work)
 	mutex_unlock(&conn->lock);
 
 	if (rc > 0) {
+#if !defined(CONFIG_DISPLAY_SAMSUNG)
 		u32 interval;
+#endif
 
 		SDE_DEBUG("esd check status success conn_id: %d enc_id: %d\n",
 				conn->base.base.id, conn->encoder->base.id);
 
+#if !defined(CONFIG_DISPLAY_SAMSUNG)
 		/* If debugfs property is not set then take default value */
 		interval = conn->esd_status_interval ?
 			conn->esd_status_interval : STATUS_CHECK_INTERVAL_MS;
 		schedule_delayed_work(&conn->status_work,
 			msecs_to_jiffies(interval));
+#endif
 		return;
 	}
 
@@ -4793,6 +4867,13 @@ static int _sde_connector_install_properties(struct drm_device *dev,
 	msm_property_install_range(&c_conn->property_info, "bl_scale",
 		0x0, 0, MAX_BL_SCALE_LEVEL, MAX_BL_SCALE_LEVEL,
 		CONNECTOR_PROP_BL_SCALE);
+
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	/* SAMSUNG_FINGERPRINT */
+	msm_property_install_range(&c_conn->property_info, "fingerprint_mask",
+		0x0, 0, 100, 0,
+		CONNECTOR_PROP_FINGERPRINT_MASK);
+#endif
 
 	msm_property_install_range(&c_conn->property_info, "sv_bl_scale",
 		0x0, 0, U32_MAX, MAX_SV_BL_SCALE_LEVEL,

@@ -201,6 +201,9 @@ enum esd_check_status_mode {
 	ESD_MODE_PANEL_RW,
 	ESD_MODE_SW_SIM_SUCCESS,
 	ESD_MODE_SW_SIM_FAILURE,
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	ESD_MODE_PANEL_IRQ,
+#endif
 	ESD_MODE_MAX
 };
 
@@ -462,6 +465,15 @@ struct dsi_panel {
 	/* Xiaomi mi_disp state, see mi_disp/mi_dsi_panel.h */
 	struct mi_dsi_panel_cfg *mi_cfg;
 #endif
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	void *panel_private;
+	struct device_node *self_display_of_node;
+	struct dsi_parser_utils self_display_utils;
+	struct device_node *mafpc_of_node;
+	struct dsi_parser_utils mafpc_utils;
+	struct device_node *test_mode_of_node;
+	struct dsi_parser_utils test_mode_utils;
+#endif
 };
 
 static inline bool dsi_panel_ulps_feature_enabled(struct dsi_panel *panel)
@@ -632,11 +644,25 @@ int dsi_panel_power_off(struct dsi_panel *panel);
 
 int dsi_panel_pinctrl_toggle_te_function(struct dsi_panel *panel);
 
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+int dsi_panel_tx_cmd_set(struct dsi_panel *panel,
+		int type, bool do_peripheral_flush);
+#else
 int dsi_panel_tx_cmd_set(struct dsi_panel *panel,
 		enum dsi_cmd_set_type type, bool do_peripheral_flush);
+#endif
 
 int dsi_panel_set_brightness_prepare_dcs_cmds(struct dsi_panel *panel,
 		struct dsi_panel_cmd_set *set, u32 bl_lvl);
 
 int dsi_panel_i2c_tx_cmd_set(struct dsi_panel *panel);
+
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+#define SS_CMD_PROP_STR_LEN (100)
+
+int dsi_panel_set_pinctrl_state(struct dsi_panel *panel, bool enable, bool is_cont_splash);
+int __ss_dsi_panel_parse_cmd_sets(struct dsi_panel_cmd_set *cmd,
+					int type, struct dsi_parser_utils *utils,
+					char (*ss_cmd_set_prop)[SS_CMD_PROP_STR_LEN]);
+#endif
 #endif /* _DSI_PANEL_H_ */

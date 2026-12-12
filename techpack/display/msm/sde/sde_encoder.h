@@ -1551,4 +1551,9 @@ void sde_encoder_pm_qos_add_request(struct drm_encoder *drm_enc);
  */
 void sde_encoder_pm_qos_remove_request(struct drm_encoder *drm_enc);
 
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+int ss_get_vdd_ndx_from_state(struct drm_atomic_state *old_state);
+struct sde_encoder_phys *ss_get_encoder_phys(struct drm_encoder *drm_enc, int dsi_index);
+#endif
+
 #endif /* __SDE_ENCODER_H__ */

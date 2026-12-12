@@ -12,6 +12,9 @@
 #include "sde_trace.h"
 #include "sde_cesta.h"
 #include "mi_sde_encoder.h"
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+#include "ss_dsi_panel_common.h"
+#endif
 
 #define SDE_DEBUG_CMDENC(e, fmt, ...) SDE_DEBUG("enc%d intf%d " fmt, \
 		(e) && (e)->base.parent ? \
@@ -891,6 +894,11 @@ static int _sde_encoder_phys_cmd_handle_framedone_timeout(
 	struct drm_connector *conn;
 	u32 pending_kickoff_cnt;
 	unsigned long lock_flags;
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	struct sde_connector *sde_conn;
+	struct dsi_display *disp;
+	struct samsung_display_driver_data *vdd;
+#endif
 
 	if (!phys_enc->hw_pp || !phys_enc->hw_ctl)
 		return -EINVAL;
@@ -908,6 +916,24 @@ static int _sde_encoder_phys_cmd_handle_framedone_timeout(
 			cmd_enc->frame_tx_timeout_report_cnt,
 			pending_kickoff_cnt,
 			frame_event);
+
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	SS_XLOG(cmd_enc->frame_tx_timeout_report_cnt);
+
+	if (conn) {
+		sde_conn = to_sde_connector(conn);
+		if (sde_conn && sde_conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
+			disp = sde_conn->display;
+			if (disp) {
+				vdd = disp->panel->panel_private;
+				if (vdd)
+					ss_check_te(vdd);
+			}
+		}
+	}
+
+	inc_dpui_u32_field(DPUI_KEY_QCT_PPTO, 1);
+#endif
 
 	/* check if panel is still sending TE signal or not */
 	if (sde_connector_esd_status(phys_enc->connector))
@@ -2409,6 +2435,14 @@ static void _sde_encoder_autorefresh_disable_seq1(
 				> (timeout_ms * USEC_PER_MSEC)) {
 			SDE_ERROR_CMDENC(cmd_enc,
 					"disable autorefresh failed\n");
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+			{
+				struct samsung_display_driver_data *vdd = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+
+				vdd->is_autorefresh_fail = true;
+				LCD_INFO(vdd, "set is_autorefresh_fail true\n");
+			}
+#endif
 
 			phys_enc->enable_state = SDE_ENC_ERR_NEEDS_HW_RESET;
 			break;

@@ -24,6 +24,9 @@
 #include "msm_gem.h"
 #include "msm_kms.h"
 #include "sde_trace.h"
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+#include "ss_dsi_panel_common.h"
+#endif
 #include <drm/drm_atomic_uapi.h>
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 0))
 #include <linux/dma-fence-chain.h>
@@ -654,6 +657,10 @@ static void complete_commit(struct msm_commit *c)
 	struct drm_device *dev = state->dev;
 	struct msm_drm_private *priv = dev->dev_private;
 	struct msm_kms *kms = priv->kms;
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	int ndx;
+	struct samsung_display_driver_data *vdd;
+#endif
 
 	drm_atomic_helper_wait_for_fences(dev, state, false);
 
@@ -680,6 +687,13 @@ static void complete_commit(struct msm_commit *c)
 	 */
 
 	msm_atomic_wait_for_commit_done(dev, state);
+
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	ndx = ss_get_vdd_ndx_from_state(state);
+	vdd = ss_get_vdd(ndx);
+	if (vdd)
+		ss_event_frame_update_post(vdd);
+#endif
 
 	drm_atomic_helper_cleanup_planes(dev, state);
 
@@ -813,11 +827,22 @@ int msm_atomic_commit(struct drm_device *dev,
 	struct drm_plane *plane;
 	struct drm_plane_state *old_plane_state, *new_plane_state;
 	int i, ret;
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	struct samsung_display_driver_data *vdd;
+	int ndx;
+#endif
 
 	if (!priv || priv->shutdown_in_progress) {
 		DRM_ERROR("priv is null or shutdwon is in-progress\n");
 		return -EINVAL;
 	}
+
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	ndx = ss_get_vdd_ndx_from_state(state);
+	vdd = ss_get_vdd(ndx);
+	if (vdd)
+		ss_event_frame_update_pre(vdd);
+#endif
 
 	SDE_ATRACE_BEGIN("atomic_commit");
 	ret = drm_atomic_helper_prepare_planes(dev, state);

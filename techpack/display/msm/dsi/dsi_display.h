@@ -1130,4 +1130,11 @@ int dsi_display_get_phandle_index(
 		struct dsi_display *display,
 		const char *propname, int count, int index);
 
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+int dsi_display_ctrl_init(struct dsi_display *display);
+int dsi_display_ctrl_deinit(struct dsi_display *display);
+int dsi_display_dynamic_clk_configure_cmd(struct dsi_display *display,
+		int clk_rate);
+#endif
+
 #endif /* _DSI_DISPLAY_H_ */

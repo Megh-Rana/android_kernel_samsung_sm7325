@@ -128,6 +128,10 @@ void dsi_phy_hw_v4_0_commit_phy_timing(struct dsi_phy_hw *phy,
 		struct dsi_phy_per_lane_cfgs *timing);
 void dsi_phy_hw_v4_0_phy_idle_off(struct dsi_phy_hw *phy,
 				struct dsi_phy_cfg *cfg);
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+void dsi_phy_hw_v4_0_store_str(struct dsi_phy_hw *phy, u32 *val);
+void dsi_phy_hw_v4_0_store_emphasis(struct dsi_phy_hw *phy, u32 *val);
+#endif
 
 /* Definitions for 4nm PHY hardware driver */
 void dsi_phy_hw_v5_0_enable(struct dsi_phy_hw *phy, struct dsi_phy_cfg *cfg);

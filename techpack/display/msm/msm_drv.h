@@ -318,6 +318,11 @@ enum msm_mdp_conn_property {
 	CONNECTOR_PROP_BPP_MODE,
 	CONNECTOR_PROP_SPR_MODE,
 
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	/* SAMSUNG_FINGERPRINT */
+	CONNECTOR_PROP_FINGERPRINT_MASK,
+#endif
+
 	/* LSR connector properties*/
 	CONNECTOR_PROP_OUT_FB_LIST,
 	CONNECTOR_PROP_LSR_WB_NUM_VIEWS,
@@ -1104,6 +1109,9 @@ struct esync_params {
  */
 struct msm_mode_info {
 	uint32_t frame_rate;
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	uint32_t frame_rate_org;
+#endif
 	uint32_t vtotal;
 	uint32_t prefill_lines;
 	uint32_t jitter_numer;

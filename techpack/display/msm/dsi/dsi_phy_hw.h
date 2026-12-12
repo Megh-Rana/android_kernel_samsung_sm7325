@@ -309,6 +309,11 @@ struct dsi_phy_hw_ops {
 	 */
 	void (*phy_idle_off[MSM_DISP_OP_MAX])(struct dsi_phy_hw *phy, struct dsi_phy_cfg *cfg);
 
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	void (*store_str)(struct dsi_phy_hw *phy, u32 *val);
+	void (*store_emphasis)(struct dsi_phy_hw *phy, u32 *val);
+#endif
+
 	/**
 	 * calculate_timing_params() - calculates timing parameters.
 	 * @phy:      Pointer to DSI PHY hardware object.
@@ -424,6 +429,9 @@ struct dsi_phy_hw {
 
 	DECLARE_BITMAP(feature_map, DSI_PHY_MAX_FEATURES);
 	struct dsi_phy_hw_ops ops;
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+	int display_index; //primary display or secondary dispaly.
+#endif
 };
 
 /**

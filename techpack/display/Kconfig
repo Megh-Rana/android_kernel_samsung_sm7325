@@ -41,6 +41,22 @@ config MI_DISP
 
 	  Enabled by default when MACH_XIAOMI_TAOYAO is selected.
 
+config DISPLAY_SAMSUNG
+	bool "Samsung display panel framework"
+	depends on MSM_DRM && MACH_SAMSUNG && !MI_DISP
+	select LCD_CLASS_DEVICE
+	help
+	  Builds Samsung's display panel framework (techpack/display/msm/samsung)
+	  into msm_drm, as on Samsung's SM7325 msm-5.4 kernels: the ss_* panel
+	  driver data with the samsung,* panel DT properties, the panel
+	  command sets, brightness and gamma handling, mDNIe, ESD recovery,
+	  the panel notifier, the self display (AOD clock) engine and the
+	  /sys/class/lcd/panel and /sys/class/mdnie/mdnie interfaces the
+	  Samsung display HAL and factory tools use.
+
+	  The panel is matched by its DT node name against the panel name
+	  that ABL passes as msm_drm.dsi_display0.
+
 config DRM_MSM_NO_MDP_WAKEUP
 	bool
 	depends on MSM_DRM

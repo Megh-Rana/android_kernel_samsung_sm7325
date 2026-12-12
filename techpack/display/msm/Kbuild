@@ -363,6 +363,23 @@ msm_drm-$(CONFIG_DEBUG_FS) += mi_disp/mi_disp_debugfs.o
 else
 endif
 
+ifeq ($(CONFIG_DISPLAY_SAMSUNG), y)
+ccflags-y += -I$(DISPLAY_ROOT)/msm/samsung
+msm_drm-y += samsung/ss_dsi_panel_sysfs.o \
+	     samsung/ss_dsi_panel_debug.o \
+	     samsung/ss_dsi_panel_common.o \
+	     samsung/ss_dsi_mdnie_lite_common.o \
+	     samsung/ss_dsi_smart_dimming_common.o \
+	     samsung/ss_interpolation_common.o \
+	     samsung/ss_flash_table_data_common.o \
+	     samsung/ss_dpui_common.o \
+	     samsung/ss_ddi_poc_common.o \
+	     samsung/ss_ddi_spi_common.o \
+	     samsung/ss_copr_common.o \
+	     samsung/ss_wrapper_common.o \
+	     samsung/PBA_BOOTING/ss_dsi_panel_PBA_BOOTING_fhd.o
+endif
+
 msm_drm-$(CONFIG_DRM_SDE_RSC) += sde_rsc.o \
 				 sde_rsc_hw.o \
 				 sde_rsc_hw_v3.o

@@ -28,6 +28,7 @@
 #define DRV_NAME "msm-pcm-voip-v2"
 
 #define SHARED_MEM_BUF 2
+#define VOIP_MIN_Q_LEN 2
 #define VOIP_MAX_Q_LEN 10
 #define VOIP_MAX_VOC_PKT_SIZE 4096
 #define VOIP_MIN_VOC_PKT_SIZE 320
@@ -219,7 +220,7 @@ static struct snd_pcm_hardware msm_pcm_hardware = {
 	.buffer_bytes_max =	sizeof(struct voip_buf_node) * VOIP_MAX_Q_LEN,
 	.period_bytes_min =	VOIP_MIN_VOC_PKT_SIZE,
 	.period_bytes_max =	VOIP_MAX_VOC_PKT_SIZE,
-	.periods_min =		VOIP_MAX_Q_LEN,
+	.periods_min =		VOIP_MIN_Q_LEN,
 	.periods_max =		VOIP_MAX_Q_LEN,
 	.fifo_size =            0,
 };
@@ -1088,7 +1089,7 @@ static int msm_pcm_close(struct snd_soc_component *component,
 			}
 			spin_unlock_irqrestore(&prtd->dsp_lock, dsp_flags);
 			dma_free_coherent(p_substream->pcm->card->dev,
-				runtime->hw.buffer_bytes_max, p_dma_buf->area,
+				p_dma_buf->bytes, p_dma_buf->area,
 				p_dma_buf->addr);
 			p_dma_buf->area = NULL;
 		}
@@ -1117,7 +1118,7 @@ capt:		c_substream = prtd->capture_substream;
 			}
 			spin_unlock_irqrestore(&prtd->dsp_ul_lock, dsp_flags);
 			dma_free_coherent(c_substream->pcm->card->dev,
-				runtime->hw.buffer_bytes_max, c_dma_buf->area,
+				c_dma_buf->bytes, c_dma_buf->area,
 				c_dma_buf->addr);
 			c_dma_buf->area = NULL;
 		}
@@ -1357,12 +1358,13 @@ static int msm_pcm_hw_params(struct snd_soc_component *component,
 		struct snd_pcm_substream *substream,
 				struct snd_pcm_hw_params *params)
 {
-	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct snd_dma_buffer *dma_buf = &substream->dma_buffer;
 	struct voip_buf_node *buf_node = NULL;
 	int i = 0, offset = 0;
+	unsigned int periods = params_periods(params);
+	size_t size = sizeof(struct voip_buf_node) * periods;
 
-	pr_debug("%s: voip\n", __func__);
+	pr_debug("%s: voip periods %u\n", __func__, periods);
 
 	mutex_lock(&voip_info.lock);
 
@@ -1371,19 +1373,18 @@ static int msm_pcm_hw_params(struct snd_soc_component *component,
 	dma_buf->private_data = NULL;
 
 	dma_buf->area = dma_alloc_coherent(substream->pcm->card->dev,
-			runtime->hw.buffer_bytes_max,
-			&dma_buf->addr, GFP_KERNEL);
+			size, &dma_buf->addr, GFP_KERNEL);
 	if (!dma_buf->area) {
 		pr_err("%s:MSM VOIP dma_alloc failed\n", __func__);
 		mutex_unlock(&voip_info.lock);
 		return -ENOMEM;
 	}
 
-	dma_buf->bytes = runtime->hw.buffer_bytes_max;
-	memset(dma_buf->area, 0, runtime->hw.buffer_bytes_max);
+	dma_buf->bytes = size;
+	memset(dma_buf->area, 0, size);
 
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
-		for (i = 0; i < VOIP_MAX_Q_LEN; i++) {
+		for (i = 0; i < periods; i++) {
 			buf_node = (void *)dma_buf->area + offset;
 
 			list_add_tail(&buf_node->list,
@@ -1391,7 +1392,7 @@ static int msm_pcm_hw_params(struct snd_soc_component *component,
 			offset = offset + sizeof(struct voip_buf_node);
 		}
 	} else {
-		for (i = 0; i < VOIP_MAX_Q_LEN; i++) {
+		for (i = 0; i < periods; i++) {
 			buf_node = (void *) dma_buf->area + offset;
 			list_add_tail(&buf_node->list,
 					&voip_info.free_out_queue);

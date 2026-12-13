@@ -3849,6 +3849,7 @@ static void sm5714_usbpd_shutdown(struct i2c_client *i2c)
 	if (!_data->i2c)
 		return;
 
+	disable_irq(_data->i2c->irq);
 	cancel_delayed_work_sync(&_data->debug_work);
 	sm5714_usbpd_set_vbus_dischg_gpio(_data, 0);
 

@@ -385,6 +385,10 @@
 	qcom,thermal-mitigation = <0x2dc6c0 0x16e360 0xf4240 0x7a120>;
 };
 
+&aliases {
+	i2c21 = "/soc/qcom,qupv3_0_geni_se@9c0000/i2c@98c000";
+};
+
 &qupv3_se3_i2c {
 	#address-cells = <1>;
 	#size-cells = <0>;

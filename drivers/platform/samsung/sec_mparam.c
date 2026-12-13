@@ -64,6 +64,20 @@ static int __init sec_hw_rev_setup(char *p)
 }
 early_param("androidboot.revision", sec_hw_rev_setup);
 
+static int __init sec_ccic_info_setup(char *p)
+{
+	int ret;
+
+	ret = kstrtoint(p, 0, &ccic_info);
+	if (unlikely(ret < 0)) {
+		pr_warn("ccic_info is malformed (%s)\n", p);
+		return -EINVAL;
+	}
+
+	return 0;
+}
+early_param("ccic_info", sec_ccic_info_setup);
+
 static int __init sec_mparam_init(void)
 {
 	pr_info("%s: lpcharge=%u, fg_reset=%d, factory_mode=%d, pd_disable=0x%x, wireless_ic=0x%08x\n",

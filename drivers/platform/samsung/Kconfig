@@ -13,6 +13,7 @@ config MACH_SAMSUNG_SM7325
 	select MACH_SAMSUNG
 	select DRV_SAMSUNG
 	select SEC_MPARAM
+	select SEC_REBOOT
 	help
 	  This adds support for Samsung SM7325 (Yupik) platform devices
 	  (Galaxy A52s 5G, Galaxy M52 5G and Galaxy A73 5G).
@@ -44,5 +45,16 @@ config SEC_MPARAM
 	  boot, fg_reset, factory_mode, pd_disable, charging_mode, ...),
 	  exported for the battery, USB Type-C and NFC drivers, and the
 	  board revision of androidboot.revision as system_rev.
+
+config SEC_REBOOT
+	bool "Samsung restart reason and upload cause"
+	depends on MACH_SAMSUNG && OF
+	help
+	  sec_reboot: the restart reason and upload cause words the Samsung
+	  bootloader reads from the Qualcomm IMEM. They are armed for the
+	  upload (RAM dump) mode at boot, set from the restart command on a
+	  reboot and cleared on a power off, and record a kernel panic, so
+	  that a clean reboot boots the system again instead of the upload
+	  mode.
 
 endmenu

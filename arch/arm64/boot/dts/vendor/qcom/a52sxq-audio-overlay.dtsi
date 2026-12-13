@@ -58,6 +58,15 @@
 		<OFFSET1_VAL0 LANE1>, <OFFSET1_VAL2 LANE0>, <OFFSET1_VAL1 LANE0>, <OFFSET1_VAL1 LANE0>,
 		<OFFSET1_VAL1 LANE0>, <OFFSET1_VAL1 LANE0>, <OFFSET1_VAL1 LANE0>, <OFFSET1_VAL1 LANE0>,
 		<OFFSET1_VAL1 LANE0>, <OFFSET1_VAL1 LANE0>, <OFFSET1_VAL1 LANE0>, <OFFSET1_VAL1 LANE0>;
+	imp-table =
+		<&imp_list    0          5  6>,
+		<&imp_list    6         23  8>,
+		<&imp_list   24         38  7>,
+		<&imp_list   39        100  6>,
+		<&imp_list  101        160 10>,
+		<&imp_list  161        400 11>,
+		<&imp_list  401       2000 11>,
+		<&imp_list 2001 0x7fffffff  6>;
 };
 
 &cdc_sec_mi2s_gpios {
@@ -204,4 +213,8 @@
 	qcom,ext-disp-audio-rx = <0>;
 	qcom,msm_audio_ssr_devs = <&audio_apr>, <&q6core>, <&lpi_tlmm>,
 				  <&bolero>;
+
+	imp_list: imp_list {
+		#list-imp-cells = <3>;
+	};
 };

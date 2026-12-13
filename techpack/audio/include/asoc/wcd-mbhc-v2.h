@@ -637,6 +637,9 @@ struct wcd_mbhc {
 	bool force_linein;
 	struct device_node *fsa_np;
 	struct notifier_block fsa_nb;
+#ifdef CONFIG_SND_SOC_IMPED_SENSING
+	int impedance_offset;
+#endif
 };
 
 void wcd_mbhc_find_plug_and_report(struct wcd_mbhc *mbhc,

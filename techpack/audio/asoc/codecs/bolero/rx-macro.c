@@ -434,6 +434,10 @@ enum {
 	RX_MACRO_AIF3_CAP,
 	RX_MACRO_MAX_AIF_CAP_DAIS
 };
+
+#ifdef CONFIG_SND_SOC_IMPED_SENSING
+static int wcd_impedance_offset;
+#endif
 /*
  * @dev: rx macro device pointer
  * @comp_enabled: compander enable mixer value set
@@ -1481,6 +1485,16 @@ static int rx_macro_mclk_event(struct snd_soc_dapm_widget *w,
 	return ret;
 }
 
+#ifdef CONFIG_SND_SOC_IMPED_SENSING
+static void sec_wcd_imp_offset(struct snd_soc_component *component,
+			       int imped)
+{
+	wcd_impedance_offset = imped;
+	dev_info(component->dev, "%s: selected impedance offset = %d\n",
+		 __func__, wcd_impedance_offset);
+}
+#endif
+
 static int rx_macro_event_handler(struct snd_soc_component *component,
 				  u16 event, u32 data)
 {
@@ -1618,6 +1632,11 @@ static int rx_macro_event_handler(struct snd_soc_component *component,
 		snd_soc_component_update_bits(component,
 				BOLERO_CDC_RX_RX1_RX_PATH_CFG0, 0x04, data);
 		break;
+#ifdef CONFIG_SND_SOC_IMPED_SENSING
+	case SEC_BOLERO_MACRO_EVT_IMPED_TRUE:
+		sec_wcd_imp_offset(component, data);
+		break;
+#endif
 	}
 done:
 	return ret;
@@ -3215,6 +3234,45 @@ static int rx_macro_set_iir_gain(struct snd_soc_dapm_widget *w,
 	return 0;
 }
 
+#ifdef CONFIG_SND_SOC_IMPED_SENSING
+static int wcd_impedance_vol_get(struct snd_kcontrol *kcontrol,
+				 struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *component =
+				snd_soc_kcontrol_component(kcontrol);
+	struct soc_mixer_control *mc =
+		(struct soc_mixer_control *)kcontrol->private_value;
+	unsigned int val;
+
+	val = snd_soc_component_read(component, mc->reg);
+	ucontrol->value.integer.value[0] =
+		(s8)((val >> mc->shift) & 0xff) - wcd_impedance_offset - mc->min;
+
+	return 0;
+}
+
+static int wcd_impedance_vol_put(struct snd_kcontrol *kcontrol,
+				 struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *component =
+				snd_soc_kcontrol_component(kcontrol);
+	struct soc_mixer_control *mc =
+		(struct soc_mixer_control *)kcontrol->private_value;
+	int val = ucontrol->value.integer.value[0];
+
+	if (val < 0 || val > mc->max - mc->min)
+		return -EINVAL;
+
+	val += mc->min + wcd_impedance_offset;
+	dev_dbg(component->dev, "%s: impedance offset %d, gain %d\n",
+		__func__, wcd_impedance_offset, val);
+
+	return snd_soc_component_update_bits(component, mc->reg,
+					     0xff << mc->shift,
+					     (val & 0xff) << mc->shift);
+}
+#endif
+
 static const struct snd_kcontrol_new rx_macro_snd_controls[] = {
 	SOC_SINGLE_S8_TLV("RX_RX0 Digital Volume",
 			  BOLERO_CDC_RX_RX0_RX_VOL_CTL,
@@ -3234,6 +3292,16 @@ static const struct snd_kcontrol_new rx_macro_snd_controls[] = {
 	SOC_SINGLE_S8_TLV("RX_RX2 Mix Digital Volume",
 			  BOLERO_CDC_RX_RX2_RX_VOL_MIX_CTL,
 			  -84, 40, digital_gain),
+#ifdef CONFIG_SND_SOC_IMPED_SENSING
+	SOC_SINGLE_RANGE_EXT_TLV("RX_RX0 HPH Digital Volume",
+			  BOLERO_CDC_RX_RX0_RX_VOL_CTL, 0, -84, 40, 0,
+			  wcd_impedance_vol_get, wcd_impedance_vol_put,
+			  digital_gain),
+	SOC_SINGLE_RANGE_EXT_TLV("RX_RX1 HPH Digital Volume",
+			  BOLERO_CDC_RX_RX1_RX_VOL_CTL, 0, -84, 40, 0,
+			  wcd_impedance_vol_get, wcd_impedance_vol_put,
+			  digital_gain),
+#endif
 
 	SOC_SINGLE_EXT("RX_COMP1 Switch", SND_SOC_NOPM, RX_MACRO_COMP1, 1, 0,
 		rx_macro_get_compander, rx_macro_set_compander),

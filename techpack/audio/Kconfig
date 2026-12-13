@@ -83,6 +83,23 @@ config TARGET_PRODUCT_TAOYAO
 	  On by default with MACH_XIAOMI_TAOYAO (taoyao_defconfig), off for
 	  every other board. Say Y only for taoyao.
 
+config SND_SOC_IMPED_SENSING
+	bool "Samsung headphone impedance gain offset"
+	depends on SND_SOC_LAHAINA
+	default y if MACH_SAMSUNG_SM7325
+	help
+	  The Samsung headphone impedance sensing of the SM7325 5.4 kernels
+	  (CONFIG_SND_SOC_IMPED_SENSING in their lahaina audio config): the
+	  WCD938x MBHC matches the measured HPHL impedance against the codec
+	  imp-table (min, max and gain cells of the #list-imp-cells list,
+	  or Samsung's default table) and passes the gain to the RX macro,
+	  which adds it to the "RX_RX0 HPH Digital Volume" and
+	  "RX_RX1 HPH Digital Volume" controls. Samsung's mixer_paths.xml
+	  sets the headphone level only through these controls and leaves
+	  "RX_RX0/1 Digital Volume" at -84 dB.
+
+	  On by default with MACH_SAMSUNG_SM7325.
+
 config AUDIO_QGKI
 	bool "msm-5.4 QGKI audio interfaces"
 	depends on SND_SOC_LAHAINA

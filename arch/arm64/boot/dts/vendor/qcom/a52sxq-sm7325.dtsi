@@ -21,6 +21,16 @@
 #include "a52sxq-storage.dtsi"
 #include "a52sxq-power.dtsi"
 
+&msm_imem {
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	upload_cause@66c {
+		compatible = "qcom,msm-imem-upload_cause";
+		reg = <0x66c 0x4>;
+	};
+};
+
 &qupv3_se0_i2c {
 	#address-cells = <1>;
 	#size-cells = <0>;

@@ -121,7 +121,7 @@ CONFIG_RANDOMIZE_BASE=y
 # CONFIG_UNMAP_KERNEL_AT_EL0 is not set
 # CONFIG_RODATA_FULL_DEFAULT_ENABLED is not set
 # CONFIG_UNWIND_PATCH_PAC_INTO_SCS is not set
-CONFIG_CMDLINE="console=ttynull stack_depot_disable=on printk.devkmsg=on bootconfig"
+CONFIG_CMDLINE="console=ttynull stack_depot_disable=on printk.devkmsg=on bootconfig android_arch_task_struct_size=512"
 CONFIG_CMDLINE_EXTEND=y
 # CONFIG_DMI is not set
 CONFIG_PM_WAKELOCKS=y

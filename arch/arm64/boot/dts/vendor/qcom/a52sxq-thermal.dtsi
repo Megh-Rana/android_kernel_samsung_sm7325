@@ -2,7 +2,130 @@
 
 #include <dt-bindings/thermal/thermal_qti.h>
 
+&soc {
+	ap_therm_sensor: ap-therm-sensor {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&pmk8350_vadc PM7325_ADC7_AMUX_THM3_100K_PU>;
+		io-channel-names = "sensor-channel";
+		temperature-lookup-table = <
+			(-20000) 968285
+			(-15000) 938473
+			(-10000) 902757
+			(-5000) 858931
+			0 814716
+			5000 770794
+			10000 714187
+			15000 656380
+			20000 595750
+			25000 536451
+			30000 479131
+			35000 422556
+			40000 359786
+			45000 303081
+			50000 262694
+			55000 224351
+			60000 191490
+			65000 162132
+			70000 135629
+			75000 112597
+			80000 95826
+			85000 80774
+			90000 67993
+			>;
+	};
+
+	pa_therm_sensor: pa-therm-sensor {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&pmk8350_vadc PM7325_ADC7_AMUX_THM5_100K_PU>;
+		io-channel-names = "sensor-channel";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pm7325_gpio1_adc_default>;
+		temperature-lookup-table = <
+			(-20000) 970101
+			(-15000) 940808
+			(-10000) 905677
+			(-5000) 864738
+			0 818512
+			5000 775173
+			10000 718988
+			15000 661180
+			20000 600811
+			25000 541706
+			30000 484256
+			35000 427487
+			40000 364360
+			45000 307591
+			50000 267106
+			55000 228341
+			60000 195545
+			65000 165766
+			70000 139165
+			75000 115841
+			80000 98810
+			85000 83856
+			90000 70977
+			>;
+	};
+
+	wf_therm_sensor: wf-therm-sensor {
+		compatible = "generic-adc-thermal";
+		#thermal-sensor-cells = <0>;
+		io-channels = <&pmk8350_vadc PM7325_ADC7_GPIO3_100K_PU>;
+		io-channel-names = "sensor-channel";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pm7325_gpio4_adc_default>;
+		temperature-lookup-table = <
+			(-20000) 971075
+			(-15000) 942041
+			(-10000) 907266
+			(-5000) 863311
+			0 820523
+			5000 777184
+			10000 721323
+			15000 663549
+			20000 603308
+			25000 543977
+			30000 486235
+			35000 429790
+			40000 366598
+			45000 309699
+			50000 269117
+			55000 230093
+			60000 197232
+			65000 167387
+			70000 140592
+			75000 117139
+			80000 100043
+			85000 85056
+			90000 72243
+			>;
+	};
+};
+
 &thermal_zones {
+	ap-therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&ap_therm_sensor>;
+	};
+
+	pa-therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&pa_therm_sensor>;
+	};
+
+	wf-therm {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&wf_therm_sensor>;
+	};
+
 	quiet-therm {
 		thermal-governor = "user_space";
 	};

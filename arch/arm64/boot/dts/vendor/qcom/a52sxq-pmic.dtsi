@@ -72,6 +72,22 @@
 			bias-high-impedance;
 		};
 	};
+
+	gpio1_adc {
+		pm7325_gpio1_adc_default: pm7325_gpio1_adc_default {
+			pins = "gpio1";
+			function = "normal";
+			bias-high-impedance;
+		};
+	};
+
+	gpio4_adc {
+		pm7325_gpio4_adc_default: pm7325_gpio4_adc_default {
+			pins = "gpio4";
+			function = "normal";
+			bias-high-impedance;
+		};
+	};
 };
 
 &pmk8350_vadc {

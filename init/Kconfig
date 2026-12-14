@@ -913,6 +913,8 @@ config SCHED_PROXY_EXEC
 
 endmenu
 
+source "kernel/sched/walt/Kconfig"
+
 #
 # For architectures that want to enable the support for NUMA-affine scheduler
 # balancing logic:

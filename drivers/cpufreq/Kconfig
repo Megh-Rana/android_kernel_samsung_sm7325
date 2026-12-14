@@ -118,6 +118,19 @@ config CPU_FREQ_DEFAULT_GOV_SCHEDUTIL
 	  have a look at the help section of that governor. The fallback
 	  governor will be 'performance'.
 
+config CPU_FREQ_DEFAULT_GOV_WALT
+	bool "walt"
+	depends on SCHED_WALT
+	select CPU_FREQ_GOV_SCHEDUTIL
+	select CPU_FREQ_GOV_PERFORMANCE
+	help
+	  Use the 'walt' CPUFreq governor of the QTI WALT scheduler by
+	  default. WALT registers its governor once the CPU topology is
+	  final, which is after the cpufreq driver has created its
+	  policies, so the policies start on 'schedutil' and move to
+	  'walt' when it registers. The fallback governor will be
+	  'performance'.
+
 endchoice
 
 config CPU_FREQ_GOV_PERFORMANCE

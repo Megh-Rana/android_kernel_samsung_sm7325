@@ -50,7 +50,11 @@ static LIST_HEAD(cpufreq_governor_list);
 #define for_each_governor(__governor)				\
 	list_for_each_entry(__governor, &cpufreq_governor_list, governor_list)
 
+#ifdef CONFIG_CPU_FREQ_DEFAULT_GOV_WALT
+static char default_governor[CPUFREQ_NAME_LEN] = "walt";
+#else
 static char default_governor[CPUFREQ_NAME_LEN];
+#endif
 
 /*
  * The "cpufreq driver" - the arch- or hardware-dependent low
@@ -2538,6 +2542,36 @@ static void cpufreq_governor_limits(struct cpufreq_policy *policy)
 		policy->governor->limits(policy);
 }
 
+static void cpufreq_adopt_default_governor(struct cpufreq_governor *governor)
+{
+	struct cpufreq_governor *fallback = cpufreq_default_governor();
+	struct cpufreq_policy *policy;
+
+	if (governor == fallback ||
+	    strncasecmp(governor->name, default_governor, CPUFREQ_NAME_LEN))
+		return;
+
+	cpus_read_lock();
+	if (!cpufreq_driver || !has_target())
+		goto unlock;
+
+	for_each_active_policy(policy) {
+		if (!try_module_get(governor->owner))
+			break;
+
+		down_write(&policy->rwsem);
+		if (!policy_is_inactive(policy) && policy->governor == fallback &&
+		    cpufreq_set_policy(policy, governor, CPUFREQ_POLICY_UNKNOWN))
+			pr_warn("cpu%u: failed to switch to governor %s\n",
+				policy->cpu, governor->name);
+		up_write(&policy->rwsem);
+
+		module_put(governor->owner);
+	}
+unlock:
+	cpus_read_unlock();
+}
+
 int cpufreq_register_governor(struct cpufreq_governor *governor)
 {
 	int err;
@@ -2557,6 +2591,10 @@ int cpufreq_register_governor(struct cpufreq_governor *governor)
 	}
 
 	mutex_unlock(&cpufreq_governor_mutex);
+
+	if (!err)
+		cpufreq_adopt_default_governor(governor);
+
 	return err;
 }
 EXPORT_SYMBOL_GPL(cpufreq_register_governor);

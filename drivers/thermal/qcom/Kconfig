@@ -130,14 +130,15 @@ config QTI_BCL_SOC_DRIVER
 config QTI_CPU_PAUSE_COOLING_DEVICE
 	tristate "QTI CPU Pause cooling devices"
 	depends on THERMAL_OF && HOTPLUG_CPU
+	depends on SCHED_WALT || !SCHED_WALT
 	help
 	   This enables the QTI CPU pause cooling devices ("qcom,thermal-pause"
 	   and the msm-5.4 "qcom,cpu-isolate" bindings). These cooling devices
 	   are used by the battery current limit and state of charge thermal
 	   zones to stop a group of CPUs when frequency mitigation is not
-	   enough. This kernel has neither core isolation nor the WALT pause
-	   API, so a paused CPU is hotplugged out and brought back once the
-	   mitigation is cleared. It replaces the msm-5.4
+	   enough. With SCHED_WALT a paused CPU is halted through the WALT
+	   pause API, as on CLO. Without it a paused CPU is hotplugged out and
+	   brought back once the mitigation is cleared. It replaces the msm-5.4
 	   QTI_CPU_ISOLATE_COOLING_DEVICE.
 
 config QTI_POLICY_ENGINE_SENSOR

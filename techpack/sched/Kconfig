@@ -3,6 +3,7 @@
 config SCHED_CASS
 	tristate "Capacity Aware Superset Scheduler task placement"
 	depends on m && SMP && UCLAMP_TASK_GROUP && CPU_FREQ_GOV_SCHEDUTIL && ANDROID_VENDOR_HOOKS
+	depends on !SCHED_WALT
 	help
 	  Places CFS and RT tasks with the Capacity Aware Superset Scheduler
 	  through the restricted scheduler vendor hooks, so the core scheduler

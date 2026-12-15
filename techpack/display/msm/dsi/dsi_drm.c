@@ -159,6 +159,11 @@ void dsi_convert_to_drm_mode(const struct dsi_display_mode *dsi_mode,
 		drm_mode->flags |= DRM_MODE_FLAG_PVSYNC;
 
 #if defined(CONFIG_DISPLAY_SAMSUNG)
+	if (dsi_mode->panel_mode_caps & DSI_OP_VIDEO_MODE)
+		drm_mode->flags |= DRM_MODE_FLAG_MSM_VID_MODE_PANEL;
+	if (dsi_mode->panel_mode_caps & DSI_OP_CMD_MODE)
+		drm_mode->flags |= DRM_MODE_FLAG_MSM_CMD_MODE_PANEL;
+
 	snprintf(drm_mode->name, DRM_DISPLAY_MODE_LEN, "%dx%dx%d%s%s",
 			drm_mode->hdisplay, drm_mode->vdisplay,
 			drm_mode_vrefresh(drm_mode), panel_caps,

@@ -87,7 +87,7 @@ static int sec_vib_notifier_notify(int en, struct sec_vibrator_drvdata *ddata)
 	vib_notifier.index = ddata->index;
 	vib_notifier.timeout = ddata->timeout;
 
-	pr_info("%s: %s, idx: %d timeout: %d\n", __func__, en ? "ON" : "OFF",
+	pr_debug("%s: %s, idx: %d timeout: %d\n", __func__, en ? "ON" : "OFF",
 		vib_notifier.index, vib_notifier.timeout);
 
 	ret = blocking_notifier_call_chain(&sec_vib_nb_head, en, &vib_notifier);
@@ -95,7 +95,7 @@ static int sec_vib_notifier_notify(int en, struct sec_vibrator_drvdata *ddata)
 	switch (ret) {
 	case NOTIFY_DONE:
 	case NOTIFY_OK:
-		pr_info("%s done(0x%x)\n", __func__, ret);
+		pr_debug("%s done(0x%x)\n", __func__, ret);
 		break;
 	default:
 		pr_info("%s failed(0x%x)\n", __func__, ret);
@@ -238,11 +238,11 @@ static void sec_vibrator_haptic_enable(struct sec_vibrator_drvdata *ddata)
 	sec_vibrator_set_enable(ddata, true);
 
 	if (ddata->vib_ops->set_frequency)
-		pr_info("freq:%d, intensity:%d, %dms\n", ddata->frequency, ddata->intensity, ddata->timeout);
+		pr_debug("freq:%d, intensity:%d, %dms\n", ddata->frequency, ddata->intensity, ddata->timeout);
 	else if (ddata->vib_ops->set_intensity)
-		pr_info("intensity:%d, %dms\n", ddata->intensity, ddata->timeout);
+		pr_debug("intensity:%d, %dms\n", ddata->intensity, ddata->timeout);
 	else
-		pr_info("%dms\n", ddata->timeout);
+		pr_debug("%dms\n", ddata->timeout);
 }
 
 static void sec_vibrator_haptic_disable(struct sec_vibrator_drvdata *ddata)
@@ -266,9 +266,9 @@ static void sec_vibrator_haptic_disable(struct sec_vibrator_drvdata *ddata)
 	sec_vibrator_set_intensity(ddata, 0);
 
 	if (ddata->timeout > 0)
-		pr_info("timeout, off\n");
+		pr_debug("timeout, off\n");
 	else
-		pr_info("off\n");
+		pr_debug("off\n");
 }
 
 static void sec_vibrator_engine_run_packet(struct sec_vibrator_drvdata *ddata, struct vib_packet packet)
@@ -292,20 +292,20 @@ static void sec_vibrator_engine_run_packet(struct sec_vibrator_drvdata *ddata, s
 	if (intensity) {
 		sec_vibrator_set_intensity(ddata, intensity);
 		if (!ddata->packet_running) {
-			pr_info("[haptic engine] motor run\n");
+			pr_debug("[haptic engine] motor run\n");
 			sec_vibrator_set_enable(ddata, true);
 		}
 		ddata->packet_running = true;
 	} else {
 		if (ddata->packet_running) {
-			pr_info("[haptic engine] motor stop\n");
+			pr_debug("[haptic engine] motor stop\n");
 			sec_vibrator_set_enable(ddata, false);
 		}
 		ddata->packet_running = false;
 		sec_vibrator_set_intensity(ddata, intensity);
 	}
 
-	pr_info("%s [%d] freq:%d, intensity:%d, time:%d overdrive: %d\n",
+	pr_debug("%s [%d] freq:%d, intensity:%d, time:%d overdrive: %d\n",
 		__func__, ddata->packet_cnt, frequency, intensity, ddata->timeout, overdrive);
 }
 
@@ -344,7 +344,7 @@ static enum hrtimer_restart haptic_timer_func(struct hrtimer *timer)
 	struct sec_vibrator_drvdata *ddata =
 		container_of(timer, struct sec_vibrator_drvdata, timer);
 
-	pr_info("%s\n", __func__);
+	pr_debug("%s\n", __func__);
 	kthread_queue_work(ddata->kworker, &ddata->kwork);
 	return HRTIMER_NORESTART;
 }
@@ -432,7 +432,7 @@ static ssize_t intensity_store(struct device *dev, struct device_attribute *attr
 		return -EINVAL;
 	}
 
-	pr_info("%s %d\n", __func__, intensity);
+	pr_debug("%s %d\n", __func__, intensity);
 
 	if ((intensity < 0) || (intensity > MAX_INTENSITY)) {
 		pr_err("[VIB]: %s out of range\n", __func__);
@@ -468,7 +468,7 @@ static ssize_t multi_freq_store(struct device *dev, struct device_attribute *att
 		return -EINVAL;
 	}
 
-	pr_info("%s %d\n", __func__, num);
+	pr_debug("%s %d\n", __func__, num);
 
 	ddata->frequency = num;
 
@@ -979,7 +979,7 @@ static ssize_t event_cmd_show(struct device *dev,
 {
 	struct sec_vibrator_drvdata *ddata = g_ddata;
 
-	pr_info("%s event: %s\n", __func__, vib_event_cmd);
+	pr_debug("%s event: %s\n", __func__, vib_event_cmd);
 
 	if (!is_valid_params(dev, attr, buf, ddata))
 		return -ENODATA;
@@ -1016,7 +1016,7 @@ static ssize_t event_cmd_store(struct device *dev,
 
 	event_idx = get_event_index_by_command(cmd);
 
-	pr_info("%s: event: %s(%d)\n", __func__, cmd, event_idx);
+	pr_debug("%s: event: %s(%d)\n", __func__, cmd, event_idx);
 
 	ret = ddata->vib_ops->set_event_cmd(ddata->dev, event_idx);
 	if (ret)

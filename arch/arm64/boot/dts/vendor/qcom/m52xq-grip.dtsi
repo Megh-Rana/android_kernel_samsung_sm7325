@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Board data from LineageOS sm7325 (9f7591664c86), m52xq_eur_open_w00_r05.dts.
+
+&soc {
+	grip_i2c: i2c@17 {
+		compatible = "i2c-gpio";
+		cell-index = <0x11>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&grip_i2c_active>;
+		gpios = <&tlmm 8 0>, <&tlmm 9 0>;
+		i2c-gpio,delay-us = <2>;
+		status = "okay";
+
+		a96t3x6@20 {
+			compatible = "a96t3x6";
+			reg = <0x20>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&grip_int_active>;
+			interrupt-parent = <&tlmm>;
+			interrupts = <141 0>;
+			a96t3x6,irq_gpio = <&tlmm 141 0>;
+			a96t3x6,ldo_en = <&tlmm 104 0>;
+			a96t3x6,fw_path = "abov/a96t356_m52xq.bin";
+			a96t3x6,firmup_cmd = <0x3b>;
+		};
+
+		a96t3x6_sub@21 {
+			compatible = "a96t3x6_sub";
+			reg = <0x21>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&grip_sub_int_active>;
+			interrupt-parent = <&tlmm>;
+			interrupts = <7 0>;
+			a96t3x6,irq_gpio = <&tlmm 7 0>;
+			a96t3x6,ldo_en = <&tlmm 104 0>;
+			a96t3x6,fw_path = "abov/a96t356_m52xq_sub.bin";
+			a96t3x6,firmup_cmd = <0x3b>;
+		};
+	};
+};
+
+&tlmm {
+	grip_i2c_active: grip_i2c_active {
+		mux {
+			pins = "gpio8", "gpio9";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio8", "gpio9";
+			drive-strength = <2>;
+			bias-disable;
+		};
+	};
+
+	grip_int_active: grip_int_active {
+		mux {
+			pins = "gpio141";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio141";
+			drive-strength = <2>;
+			bias-disable;
+		};
+	};
+
+	grip_sub_int_active: grip_sub_int_active {
+		mux {
+			pins = "gpio7";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio7";
+			drive-strength = <2>;
+			bias-disable;
+		};
+	};
+};

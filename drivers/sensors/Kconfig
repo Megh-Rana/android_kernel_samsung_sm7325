@@ -9,3 +9,91 @@ config SENSORS
 	  per-sensor factory devices, the sensor_dev flush attribute and the
 	  "meta_event" input device the Samsung sensor HAL reports flush
 	  completion through.
+
+if SENSORS
+
+config SENSORS_A96T3X6
+	tristate "ABOV A96T3X6 grip sensor"
+	depends on I2C
+	help
+	  Say Y or M here if you use the ABOV A96T3X6 capacitive grip sensor.
+
+config SENSORS_A96T3X6_2CH
+	bool "ABOV A96T3X6 2-channel grip support"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Say Y here if the A96T3X6 grip sensor uses 2-channel mode.
+
+config SENSORS_A96T3X6_SUB
+	tristate "ABOV A96T3X6 sub grip sensor"
+	depends on I2C
+	help
+	  Say Y or M here if you use a secondary ABOV A96T3X6 grip sensor.
+
+config SENSORS_A96T3X6_SUB_2CH
+	bool "ABOV A96T3X6 sub 2-channel grip support"
+	depends on SENSORS_A96T3X6_SUB
+	help
+	  Say Y here if the sub A96T3X6 grip sensor uses 2-channel mode.
+
+config SENSORS_A96T3X6_RESET
+	bool "ABOV A96T3X6 software reset on shared LDO"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Use software reset instead of hardware LDO toggle for shared LDO designs.
+
+config SENSORS_FW_VENDOR
+	bool "Load ABOV grip firmware from vendor filesystem"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Defer grip firmware loading so ueventd/vendor loads the firmware image.
+
+config SENSORS_A96T3X6_LDO_SHARE
+	bool "ABOV A96T3X6 shared LDO support"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Keep the shared grip LDO powered continuously across main/sub sensors.
+
+config SENSORS_A96T3X6_CRC_CHECK
+	bool "ABOV A96T3X6 CRC firmware check"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Verify firmware integrity using CRC rather than simple checksum compare.
+
+config SENSORS_A96T3X6_BLOCK_SAR_ONLY
+	bool "Prevent ABOV A96T3X6 entering SAR-only mode"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Disable entering SAR-only low-power mode on suspend.
+
+config SENSORS_A96T365IF
+	bool "ABOV A96T365IF chip variant"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Enable support for the A96T365IF grip sensor revision.
+
+config SENSORS_A96T3X6_UNSUPPORT_OTG
+	bool "Skip OTG notification handling in A96T3X6"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Ignore OTG attach/detach cable resets in the A96T3X6 grip driver.
+
+config SENSORS_A96T3X6_FORCE_FW_UPDATE
+	bool "Force ABOV A96T3X6 firmware update"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Temporarily force grip firmware update regardless of version match.
+
+config SENSORS_A96T3X6_HALL_NOTIFIER
+	bool "ABOV A96T3X6 hall IC notifier"
+	depends on SENSORS_A96T3X6 && HALL_NOTIFIER
+	help
+	  Reset the A96T3X6 grip sensor on hall IC notifications.
+
+config SENSORS_GRIP_SKIP_CABLE_RESET
+	bool "Skip ABOV grip reset on cable events"
+	depends on SENSORS_A96T3X6 || SENSORS_A96T3X6_SUB
+	help
+	  Disable grip reset when USB cable is attached or detached.
+
+endif

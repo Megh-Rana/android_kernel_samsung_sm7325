@@ -17,6 +17,7 @@
 #include "m52xq-touch.dtsi"
 #include "a52sxq-nfc.dtsi"
 #include "m52xq-fingerprint.dtsi"
+#include "m52xq-grip.dtsi"
 #include "a52sxq-vibrator.dtsi"
 #include "a52sxq-usb.dtsi"
 #include "a52sxq-storage.dtsi"

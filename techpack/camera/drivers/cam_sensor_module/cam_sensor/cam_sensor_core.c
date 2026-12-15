@@ -19,6 +19,13 @@
 #include "gc5035_macro_otp.h"
 #endif
 
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+#include "cam_sensor_mipi.h"
+
+static int disable_adaptive_mipi;
+module_param(disable_adaptive_mipi, int, 0644);
+#endif
+
 
 #if defined(CONFIG_CAMERA_FRAME_CNT_DBG)
 static int frame_cnt_dbg;
@@ -217,6 +224,109 @@ int cam_sensor_apply_gc5035_wait_settings(
 }
 #endif
 
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+static int32_t cam_check_stream_on(struct cam_sensor_ctrl_t *s_ctrl)
+{
+	int32_t ret = 0;
+	uint16_t sensor_id = 0;
+
+	if (disable_adaptive_mipi) {
+		CAM_INFO(CAM_SENSOR, "Disabled Adaptive MIPI");
+		return ret;
+	}
+
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+	if (rear_frs_test_mode >= 1) {
+		CAM_ERR(CAM_SENSOR, "[FRS_DBG] No DYNAMIC_MIPI, rear_frs_test_mode : %ld", rear_frs_test_mode);
+		return ret;
+	}
+#endif
+	sensor_id = s_ctrl->sensordata->slave_info.sensor_id;
+	switch (sensor_id) {
+	case SENSOR_ID_IMX555:
+	case SENSOR_ID_S5KHM3:
+	case SENSOR_ID_S5KHM6:
+	case SENSOR_ID_S5KGW3:
+#if !defined(CONFIG_SEC_Q2Q_PROJECT)
+	case FRONT_SENSOR_ID_IMX374:
+#endif
+	case FRONT_SENSOR_ID_IMX471:
+	case SENSOR_ID_S5KGH1:
+	case SENSOR_ID_S5K2L3:
+	case SENSOR_ID_S5K2LA:
+	case SENSOR_ID_IMX563:
+	case SENSOR_ID_IMX258:
+	case SENSOR_ID_S5K3M5:
+	case SENSOR_ID_IMX586:
+	case SENSOR_ID_S5KGW2:
+	case SENSOR_ID_S5K3J1:
+#if defined(CONFIG_SEC_Q2Q_PROJECT)
+	case SENSOR_ID_HI1337:
+	case FRONT_SENSOR_ID_IMX374:
+#endif
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A73XQ)
+	case SENSOR_ID_HI1336:
+#endif
+		ret = 1;
+		break;
+	default:
+		ret = 0;
+		break;
+	}
+
+#ifdef CONFIG_SEC_FACTORY
+	ret = 0;
+#endif
+
+	return ret;
+}
+
+static int cam_sensor_apply_adaptive_mipi_settings(struct cam_sensor_ctrl_t *s_ctrl)
+{
+	int rc = 0;
+	const struct cam_mipi_sensor_mode *cur_mipi_sensor_mode;
+	struct i2c_settings_list mipi_i2c_list;
+
+	if (cam_check_stream_on(s_ctrl)) {
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+		if (rear_frs_test_mode == 0) {
+#endif
+			cam_mipi_init_setting(s_ctrl);
+			cam_mipi_update_info(s_ctrl);
+			cam_mipi_get_clock_string(s_ctrl);
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+		}
+#endif
+	}
+
+	if (cam_check_stream_on(s_ctrl)
+		&& s_ctrl->mipi_clock_index_new != INVALID_MIPI_INDEX
+		&& s_ctrl->mipi_info
+		&& s_ctrl->i2c_data.streamon_settings.is_settings_valid) {
+		CAM_DBG(CAM_SENSOR, "[CAM_DBG] Write MIPI setting before Stream On setting. mipi_index : %u",
+			s_ctrl->mipi_clock_index_new);
+
+		cur_mipi_sensor_mode = &(s_ctrl->mipi_info[0]);
+		if (s_ctrl->mipi_clock_index_new >= cur_mipi_sensor_mode->sensor_setting_size)
+			return 0;
+
+		memset(&mipi_i2c_list, 0, sizeof(mipi_i2c_list));
+		memcpy(&mipi_i2c_list.i2c_settings,
+			cur_mipi_sensor_mode->mipi_setting[s_ctrl->mipi_clock_index_new].clk_setting,
+			sizeof(struct cam_sensor_i2c_reg_setting));
+
+		CAM_INFO(CAM_SENSOR, "[CAM_DBG] Picked MIPI clock : %s",
+			cur_mipi_sensor_mode->mipi_setting[s_ctrl->mipi_clock_index_new].str_mipi_clk);
+
+		if (mipi_i2c_list.i2c_settings.size > 0)
+			rc = camera_io_dev_write(&s_ctrl->io_master_info,
+				&(mipi_i2c_list.i2c_settings));
+	}
+
+	return rc;
+}
+#endif
+
 int cam_sensor_pre_apply_settings(
 	struct cam_sensor_ctrl_t *s_ctrl,
 	enum cam_sensor_packet_opcodes opcode)
@@ -232,7 +342,14 @@ int cam_sensor_pre_apply_settings(
 #endif
 			break;
 		}
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+		case CAM_SENSOR_PACKET_OPCODE_SENSOR_STREAMON: {
+			rc = cam_sensor_apply_adaptive_mipi_settings(s_ctrl);
+			break;
+		}
+#else
 		case CAM_SENSOR_PACKET_OPCODE_SENSOR_STREAMON:
+#endif
 		case CAM_SENSOR_PACKET_OPCODE_SENSOR_INITIAL_CONFIG:
 		case CAM_SENSOR_PACKET_OPCODE_SENSOR_CONFIG:
 		case CAM_SENSOR_PACKET_OPCODE_SENSOR_UPDATE:
@@ -551,6 +668,10 @@ static int32_t cam_sensor_i2c_pkt_parse(struct cam_sensor_ctrl_t *s_ctrl,
 #if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
 
 	case CAM_SENSOR_PACKET_OPCODE_SENSOR_MODE: {
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+		CAM_DBG(CAM_SENSOR, "[CAM_DBG] SENSOR_MODE : %llu", csl_packet->header.request_id);
+		s_ctrl->sensor_mode = csl_packet->header.request_id;
+#endif
 		break;
 	}
 
@@ -2373,7 +2494,7 @@ int cam_sensor_power_down(struct cam_sensor_ctrl_t *s_ctrl)
 	}
 #if IS_ENABLED(CONFIG_SPECTRA_CAMERA_SAMSUNG)
 
-#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ)
+#if IS_ENABLED(CONFIG_MACH_SAMSUNG_A52SXQ) || IS_ENABLED(CONFIG_MACH_SAMSUNG_M52XQ) || IS_ENABLED(CONFIG_MACH_SAMSUNG_A73XQ)
     msleep(2);
 #endif
 

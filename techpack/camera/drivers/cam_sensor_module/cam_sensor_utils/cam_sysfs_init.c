@@ -20,6 +20,9 @@
 #if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
 #include "cam_ois_mcu_stm32g.h"
 #endif
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+#include "cam_sensor_mipi.h"
+#endif
 
 #if defined(CONFIG_USE_CAMERA_HW_BIG_DATA) || defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
 #include "cam_sensor_cmn_header.h"
@@ -41,6 +44,10 @@ extern void cam_sensor_ssm_i2c_write(uint32_t addr, uint32_t data,
 #endif
 
 extern struct device *is_dev;
+
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+extern char band_info[20];
+#endif
 
 struct class *camera_class;
 //EXPORT_SYMBOL(camera_class);
@@ -209,6 +216,43 @@ static ssize_t front_camera_type_show(struct device *dev,
 	if (rc)
 		return rc;
 	return 0;
+}
+#endif
+
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+char mipi_string[20] = {0, };
+static ssize_t front_camera_mipi_clock_show(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	int rc = 0;
+
+	pr_info("front_camera_mipi_clock_show : %s\n", mipi_string);
+	rc = scnprintf(buf, PAGE_SIZE, "%s\n", mipi_string);
+	if (rc)
+		return rc;
+	return 0;
+}
+
+static ssize_t adaptive_test_show(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	int rc = 0;
+
+	pr_err("[dynamic_mipi] band_info : %s\n", band_info);
+	rc = scnprintf(buf, PAGE_SIZE, "%s", band_info);
+	if (rc)
+		return rc;
+	return 0;
+}
+
+static ssize_t adaptive_test_store(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t size)
+{
+	pr_err("[dynamic_mipi] buf : %s\n", buf);
+	memset(band_info, 0, sizeof(band_info));
+	scnprintf(band_info, sizeof(band_info), "%s", buf);
+
+	return size;
 }
 #endif
 
@@ -2977,6 +3021,11 @@ static DEVICE_ATTR(rear_moduleid, S_IRUGO, rear_moduleid_show, NULL);
 static DEVICE_ATTR(front_moduleid, S_IRUGO, front_camera_moduleid_show, NULL);
 static DEVICE_ATTR(front_mtf_exif, S_IRUGO|S_IWUSR|S_IWGRP,
 	front_mtf_exif_show, front_mtf_exif_store);
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+static DEVICE_ATTR(front_mipi_clock, S_IRUGO, front_camera_mipi_clock_show, NULL);
+static DEVICE_ATTR(adaptive_test, S_IRUGO|S_IWUSR|S_IWGRP,
+	adaptive_test_show, adaptive_test_store);
+#endif
 
 
 static DEVICE_ATTR(supported_cameraIds, S_IRUGO | S_IWUSR | S_IWGRP,
@@ -3197,6 +3246,9 @@ struct device		*cam_dev_ois;
 #if defined(CONFIG_CAMERA_SSM_I2C_ENV)
 struct device		*cam_dev_ssm;
 #endif
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+struct device		*cam_dev_test;
+#endif
 
 const struct device_attribute *flash_attrs[] = {
     &dev_attr_rear_flash,
@@ -3321,6 +3373,9 @@ const struct device_attribute *front_attrs[] = {
 #if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
 	&dev_attr_front_hwparam,
 #endif
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+	&dev_attr_front_mipi_clock,
+#endif
 	NULL, // DO NOT REMOVE
 };
 
@@ -3371,6 +3426,13 @@ const struct device_attribute *ois_attrs[] = {
 	&dev_attr_ois_ext_clk,
 	&dev_attr_check_hall_cal,
 #endif
+	NULL, // DO NOT REMOVE
+};
+#endif
+
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+const struct device_attribute *test_attrs[] = {
+	&dev_attr_adaptive_test,
 	NULL, // DO NOT REMOVE
 };
 #endif
@@ -3547,6 +3609,16 @@ int cam_sysfs_init_module(void)
 	ret |= cam_device_create_files(cam_dev_ois, ois_attrs);
 #endif
 
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+	cam_dev_test = device_create(camera_class, NULL,
+		0, NULL, "test");
+	if (!IS_ERR(cam_dev_test))
+		ret |= cam_device_create_files(cam_dev_test, test_attrs);
+	else
+		ret |= PTR_ERR(cam_dev_test);
+	cam_mipi_register_ril_notifier();
+#endif
+
 	return ret;
 }
 
@@ -3565,6 +3637,15 @@ void cam_sysfs_exit_module(void)
 
 #if defined(CONFIG_SAMSUNG_OIS_MCU_STM32)
 	cam_device_remove_file(cam_dev_ois, ois_attrs);
+#endif
+
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+	cam_mipi_unregister_ril_notifier();
+	if (!IS_ERR_OR_NULL(cam_dev_test)) {
+		cam_device_remove_file(cam_dev_test, test_attrs);
+		device_unregister(cam_dev_test);
+		cam_dev_test = NULL;
+	}
 #endif
 
 }

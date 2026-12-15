@@ -69,4 +69,12 @@ config CAMERA_FRAME_CNT_DBG
 config CAMERA_FRAME_CNT_CHECK
 	bool "Sensor frame counter check"
 
+config CAMERA_ADAPTIVE_MIPI
+	bool "Adaptive MIPI clock selection"
+	depends on DEV_RIL_BRIDGE && SPECTRA_CAMERA_SAMSUNG
+	depends on MACH_SAMSUNG_A52SXQ || MACH_SAMSUNG_M52XQ || MACH_SAMSUNG_A73XQ
+	help
+	  Select MIPI clock settings per RF band/channel from RIL notifications
+	  to avoid RF desense during cellular operation.
+
 endif

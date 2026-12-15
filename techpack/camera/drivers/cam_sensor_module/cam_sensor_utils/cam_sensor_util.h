@@ -50,6 +50,32 @@ static struct cam_sensor_i2c_reg_array gw1p_seamless_off[] = {
 
 #define SENSOR_ID_GC5035 0x3540
 
+#if defined(CONFIG_CAMERA_ADAPTIVE_MIPI)
+#define FRONT_SENSOR_ID_IMX374 0x0374
+#define FRONT_SENSOR_ID_S5K3J1 0x30A1
+#define FRONT_SENSOR_ID_IMX471 0x0471
+#define TOF_SENSOR_ID_IMX518 0x0518
+#define TOF_SENSOR_ID_IMX516 0x0516
+#define SENSOR_ID_IMX555 0x0555
+#define SENSOR_ID_IMX586 0x0586
+#define SENSOR_ID_IMX563 0x0563
+#define SENSOR_ID_S5K2LA 0x20CA
+#define SENSOR_ID_S5K2LD 0x20CD
+#define SENSOR_ID_S5KGW2 0x0972
+#define SENSOR_ID_S5KGH1 0x0881
+#define SENSOR_ID_S5K2L3 0x20C3
+#define SENSOR_ID_S5KHM1 0x1AD1
+#define SENSOR_ID_S5KHM3 0x1AD3
+#define SENSOR_ID_S5KHM6 0x1AD6
+#define SENSOR_ID_S5K3M5 0x30D5
+#define SENSOR_ID_S5K3J1 0x30A1
+#define SENSOR_ID_IMX258 0x0258
+#define SENSOR_ID_HI1337 0x0000
+#define SENSOR_ID_S5KGW3 0x7309
+#define SENSOR_ID_IMX682 0x0682
+#define INVALID_MIPI_INDEX -1
+#endif
+
 #endif
 
 int cam_get_dt_power_setting_data(struct device_node *of_node,

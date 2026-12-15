@@ -46,6 +46,9 @@
 #include "hfi_properties_display.h"
 #include "hfi_color_proc.h"
 #include "sde_uapi_lahaina.h"
+#if defined(CONFIG_DISPLAY_SAMSUNG)
+#include "ss_dsi_panel_common.h"
+#endif
 
 #define SDE_DEBUG_PLANE(pl, fmt, ...) SDE_DEBUG("plane%d " fmt,\
 		(pl) ? (pl)->base.base.id : -1, ##__VA_ARGS__)
@@ -718,6 +721,28 @@ bool sde_plane_is_sw_fence_signaled(struct drm_plane *plane)
 }
 
 #if defined(CONFIG_DISPLAY_SAMSUNG)
+static bool sde_plane_is_fod_rect(const struct drm_plane_state *drm_state)
+{
+	struct samsung_display_driver_data *vdd = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+	struct dsi_display *display;
+	const u32 *rect;
+
+	if (IS_ERR_OR_NULL(vdd) || !vdd->fod_layer_rect_valid || !drm_state->crtc)
+		return false;
+
+	display = GET_DSI_DISPLAY(vdd);
+	if (IS_ERR_OR_NULL(display) || !display->drm_conn ||
+			!display->drm_conn->state ||
+			display->drm_conn->state->crtc != drm_state->crtc)
+		return false;
+
+	rect = vdd->fod_layer_rect;
+	return drm_state->crtc_x == (int)rect[0] &&
+		drm_state->crtc_y == (int)rect[1] &&
+		drm_state->crtc_w == rect[2] &&
+		drm_state->crtc_h == rect[3];
+}
+
 int sde_plane_is_fod_layer(const struct drm_plane_state *drm_state)
 {
 	struct sde_plane_state *pstate;
@@ -727,7 +752,10 @@ int sde_plane_is_fod_layer(const struct drm_plane_state *drm_state)
 
 	pstate = to_sde_plane_state(drm_state);
 
-	return sde_plane_get_property(pstate, PLANE_PROP_FOD);
+	if (sde_plane_get_property(pstate, PLANE_PROP_FOD))
+		return 1;
+
+	return sde_plane_is_fod_rect(drm_state);
 }
 #endif
 

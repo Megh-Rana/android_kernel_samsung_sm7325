@@ -1690,10 +1690,12 @@ int sde_connector_pre_kickoff(struct drm_connector *connector)
 		finger_mask_state = sde_connector_get_property(c_conn->base.state,
 				CONNECTOR_PROP_FINGERPRINT_MASK);
 		if (finger_mask_state == 0 && vdd->finger_mask == 1) {
-			SDE_ERROR("[FINGER_MASK]updated finger mask mode %d\n", vdd->finger_mask);
+			if (vdd->finger_mask_updated)
+				pr_debug("[FINGER_MASK]updated finger mask mode %d\n", vdd->finger_mask);
 		} else if (finger_mask_state == 1 && vdd->finger_mask == 0) {
+			if (vdd->finger_mask_updated)
+				pr_debug("[FINGER_MASK]updated finger mask mode %d\n", vdd->finger_mask);
 			vdd->finger_mask_updated = false;
-			SDE_ERROR("[FINGER_MASK]updated finger mask mode %d\n", vdd->finger_mask);
 		}
 #endif
 	}

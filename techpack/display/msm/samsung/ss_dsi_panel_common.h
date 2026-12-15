@@ -271,6 +271,7 @@ struct lpm_info {
 	u8 mode;
 	u8 hz;
 	int lpm_bl_level;
+	bool fallback_applied;
 	bool esd_recovery;
 	int need_self_grid;
 	bool during_ctrl;
@@ -1217,6 +1218,8 @@ struct mdnie_info {
 	struct mdnie_lite_tune_data *mdnie_data;
 };
 
+#define SS_FOD_BL_FLOOR		331
+
 struct brightness_info {
 	int pac;
 
@@ -2157,8 +2160,14 @@ struct samsung_display_driver_data {
 
 	/* SAMSUNG_FINGERPRINT */
 	bool support_optical_fingerprint;
+	spinlock_t finger_mask_lock;
 	bool finger_mask_updated;
+	bool finger_mask_sysfs;
+	bool finger_mask_sysfs_off;
 	int finger_mask;
+	int fp_green_circle;
+	u32 fod_layer_rect[4];
+	bool fod_layer_rect_valid;
 	int panel_hbm_entry_delay; //hbm entry delay/ unit = vsync
 	int panel_hbm_entry_after_te; /* delay after TE noticed */
 	int panel_hbm_exit_delay; /* hbm exit delay frame */

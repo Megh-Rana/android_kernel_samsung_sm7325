@@ -24,6 +24,8 @@ Copyright (C) 2015, Samsung Electronics. All rights reserved.
 
 #include "ss_dsi_panel_sysfs.h"
 
+#include <linux/kobject.h>
+
 #if IS_ENABLED(CONFIG_SEC_PARAM)
 #include <linux/sec_param.h>
 #endif
@@ -2133,6 +2135,7 @@ static void ss_panel_set_lpm_mode(
 	}
 
 	mutex_lock(&vdd->panel_lpm.lpm_lock);
+	vdd->panel_lpm.fallback_applied = false;
 	vdd->panel_lpm.origin_mode = (u8)(mode & LPM_MODE_MASK);
 
 	if ((mode & LPM_VER_MASK) >> 16 == LPM_VER0)
@@ -4558,35 +4561,52 @@ static ssize_t ss_finger_hbm_store(struct device *dev,
 		return size;
 	}
 
-	sscanf(buf, "%d", &value);
+	if (kstrtoint(buf, 10, &value))
+		return -EINVAL;
 
-	// brightness value > 0 means enabled
-	if (vdd->finger_mask == 0) {
-		if (value > 0) {
-			LCD_INFO(vdd,"mask_bl_level value : %d\n", value);
+	LCD_INFO(vdd,"mask_bl_level value : %d\n", value);
+
+	spin_lock(&vdd->finger_mask_lock);
+	if (value > 0) {
+		vdd->finger_mask_sysfs = true;
+		vdd->finger_mask_sysfs_off = false;
+		if (!vdd->finger_mask ||
+		    vdd->br_info.common_br.finger_mask_bl_level != value) {
 			vdd->br_info.common_br.finger_mask_bl_level = value;
 			vdd->finger_mask = 1;
 			vdd->finger_mask_updated = true;
-		} else {
-			LCD_ERR(vdd, "mask already disabled");
 		}
 	} else if (vdd->finger_mask) {
-		if (value <= 0) {
-			LCD_INFO(vdd,"mask_bl_level value : %d\n", value);
-			vdd->br_info.common_br.finger_mask_bl_level = value;
-			vdd->finger_mask = 0;
-			vdd->finger_mask_updated = true;
-		} else {
-			LCD_ERR(vdd, "mask already enabled");
-		}
+		vdd->finger_mask_sysfs_off = true;
+		vdd->br_info.common_br.finger_mask_bl_level = 0;
+		vdd->finger_mask = 0;
+		vdd->finger_mask_updated = true;
+		vdd->finger_mask_sysfs = false;
 	}
+	spin_unlock(&vdd->finger_mask_lock);
 
 	return size;
 
 }
 
+static ssize_t ss_finger_hbm_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	struct samsung_display_driver_data *vdd =
+		(struct samsung_display_driver_data *)dev_get_drvdata(dev);
+	int level = 0;
+
+	if (IS_ERR_OR_NULL(vdd))
+		return sysfs_emit(buf, "0\n");
+
+	if (vdd->finger_mask)
+		level = vdd->br_info.common_br.finger_mask_bl_level;
+
+	return sysfs_emit(buf, "%d\n", level);
+}
+
 static ssize_t ss_finger_hbm_updated_show(struct device *dev,
-	struct device_attribute *attr, char *buf)
+		struct device_attribute *attr, char *buf)
 {
 	struct samsung_display_driver_data *vdd =
 		(struct samsung_display_driver_data *)dev_get_drvdata(dev);
@@ -4596,9 +4616,275 @@ static ssize_t ss_finger_hbm_updated_show(struct device *dev,
 	else
 		sprintf(buf, "%d\n", vdd->finger_mask);
 
-	LCD_INFO(vdd,"vdd->br_info.common_br.actual_mask_brightness value : %x\n", vdd->finger_mask);
-
 	return strlen(buf);
+}
+
+#define OPLUS_DISPLAY_FOD_BL_LEVEL	639
+
+static struct kobject *oplus_display_kobj;
+static unsigned int oplus_aod_light_mode;
+
+static void oplus_display_fod_set(struct samsung_display_driver_data *vdd,
+		bool enable)
+{
+	spin_lock(&vdd->finger_mask_lock);
+	if (enable) {
+		if (vdd->br_info.common_br.finger_mask_bl_level <
+				SS_FOD_BL_FLOOR)
+			vdd->br_info.common_br.finger_mask_bl_level =
+				OPLUS_DISPLAY_FOD_BL_LEVEL;
+		vdd->finger_mask_sysfs = true;
+		vdd->finger_mask_sysfs_off = false;
+		vdd->finger_mask = 1;
+		vdd->finger_mask_updated = true;
+	} else {
+		vdd->finger_mask_sysfs = false;
+		vdd->finger_mask_sysfs_off = true;
+		vdd->finger_mask = 0;
+		vdd->finger_mask_updated = true;
+	}
+
+	spin_unlock(&vdd->finger_mask_lock);
+
+	LCD_INFO(vdd, "[OPLUS_DISPLAY] fod %s (mask %d, bl_level %d)\n",
+		enable ? "on" : "off", vdd->finger_mask,
+		vdd->br_info.common_br.finger_mask_bl_level);
+}
+
+static int oplus_display_fod_parse(struct samsung_display_driver_data **vdd,
+		const char *buf)
+{
+	struct samsung_display_driver_data *v;
+	int value;
+
+	v = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+	if (IS_ERR_OR_NULL(v)) {
+		LCD_ERR(v, "no primary vdd\n");
+		return -ENODEV;
+	}
+
+	if (sscanf(buf, "%d", &value) != 1)
+		return -EINVAL;
+
+	*vdd = v;
+	return value;
+}
+
+static ssize_t oplus_dimlayer_bl_en_show(struct kobject *kobj,
+		struct kobj_attribute *attr, char *buf)
+{
+	struct samsung_display_driver_data *vdd = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+
+	if (IS_ERR_OR_NULL(vdd))
+		return sysfs_emit(buf, "0\n");
+
+	return sysfs_emit(buf, "%d\n", vdd->finger_mask);
+}
+
+static ssize_t oplus_display_fod_store_common(const char *buf, size_t size)
+{
+	struct samsung_display_driver_data *vdd;
+	int value = oplus_display_fod_parse(&vdd, buf);
+
+	if (value < 0)
+		return value;
+
+	if (!vdd->support_optical_fingerprint) {
+		LCD_ERR(vdd, "optical fingerprint not supported\n");
+		return size;
+	}
+
+	oplus_display_fod_set(vdd, value > 0);
+	return size;
+}
+
+static ssize_t oplus_dimlayer_bl_en_store(struct kobject *kobj,
+		struct kobj_attribute *attr, const char *buf, size_t size)
+{
+	return oplus_display_fod_store_common(buf, size);
+}
+
+static ssize_t oplus_notify_fppress_store(struct kobject *kobj,
+		struct kobj_attribute *attr, const char *buf, size_t size)
+{
+	return oplus_display_fod_store_common(buf, size);
+}
+
+static ssize_t oplus_hbm_mode_show(struct kobject *kobj,
+		struct kobj_attribute *attr, char *buf)
+{
+	struct samsung_display_driver_data *vdd = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+
+	if (IS_ERR_OR_NULL(vdd))
+		return sysfs_emit(buf, "0\n");
+
+	return sysfs_emit(buf, "%d\n",
+		vdd->br_info.common_br.finger_mask_hbm_on ? 1 : 0);
+}
+
+static ssize_t oplus_hbm_store(struct kobject *kobj,
+		struct kobj_attribute *attr, const char *buf, size_t size)
+{
+	return oplus_display_fod_store_common(buf, size);
+}
+
+static ssize_t oplus_aod_light_mode_show(struct kobject *kobj,
+		struct kobj_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", oplus_aod_light_mode);
+}
+
+static ssize_t oplus_aod_light_mode_store(struct kobject *kobj,
+		struct kobj_attribute *attr, const char *buf, size_t size)
+{
+	struct samsung_display_driver_data *vdd;
+	int value = oplus_display_fod_parse(&vdd, buf);
+
+	if (value < 0)
+		return value;
+
+	oplus_aod_light_mode = value ? 1 : 0;
+
+	if (vdd->panel_lpm.is_support && ss_is_panel_lpm(vdd) &&
+			!vdd->br_info.common_br.finger_mask_hbm_on) {
+		mutex_lock(&vdd->panel_lpm.lpm_lock);
+		mutex_lock(&vdd->panel_lpm.lpm_bl_lock);
+		if (vdd->panel_lpm.ver != LPM_VER1) {
+			vdd->panel_lpm.ver = LPM_VER1;
+			vdd->panel_lpm.mode = HLPM_MODE_ON;
+			vdd->panel_lpm.origin_mode = HLPM_MODE_ON;
+		}
+		vdd->panel_lpm.lpm_bl_level =
+			oplus_aod_light_mode ? LPM_10NIT : LPM_60NIT;
+		if (vdd->panel_func.samsung_set_lpm_brightness)
+			vdd->panel_func.samsung_set_lpm_brightness(vdd);
+		mutex_unlock(&vdd->panel_lpm.lpm_bl_lock);
+		mutex_unlock(&vdd->panel_lpm.lpm_lock);
+	}
+
+	LCD_INFO(vdd, "[OPLUS_DISPLAY] aod_light_mode=%u\n",
+		oplus_aod_light_mode);
+	return size;
+}
+
+static ssize_t oplus_max_brightness_show(struct kobject *kobj,
+		struct kobj_attribute *attr, char *buf)
+{
+	struct samsung_display_driver_data *vdd = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+	struct dsi_panel *panel;
+
+	if (IS_ERR_OR_NULL(vdd))
+		return sysfs_emit(buf, "255\n");
+
+	panel = GET_DSI_PANEL(vdd);
+	return sysfs_emit(buf, "%u\n", panel ? panel->bl_config.bl_max_level : 255);
+}
+
+static ssize_t oplus_power_status_show(struct kobject *kobj,
+		struct kobj_attribute *attr, char *buf)
+{
+	struct samsung_display_driver_data *vdd = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+	struct dsi_panel *panel;
+
+	if (IS_ERR_OR_NULL(vdd))
+		return sysfs_emit(buf, "kernel power :0\n");
+
+	panel = GET_DSI_PANEL(vdd);
+	return sysfs_emit(buf, "kernel power :%d\n", panel ? panel->power_mode : 0);
+}
+
+static ssize_t oplus_panel_id_show(struct kobject *kobj,
+		struct kobj_attribute *attr, char *buf)
+{
+	struct samsung_display_driver_data *vdd = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+
+	if (IS_ERR_OR_NULL(vdd))
+		return sysfs_emit(buf, "0x000000\n");
+
+	return sysfs_emit(buf, "0x%06x\n", vdd->manufacture_id_dsi);
+}
+
+static ssize_t oplus_panel_serial_number_show(struct kobject *kobj,
+		struct kobj_attribute *attr, char *buf)
+{
+	struct samsung_display_driver_data *vdd = ss_get_vdd(PRIMARY_DISPLAY_NDX);
+	char serial[40];
+	int i, pos = 0;
+
+	if (IS_ERR_OR_NULL(vdd))
+		return sysfs_emit(buf, "Get panel serial number: 0\n");
+
+	for (i = 0; i < 16; i++)
+		pos += scnprintf(serial + pos, sizeof(serial) - pos, "%02X",
+				vdd->octa_id_dsi[i]);
+
+	return sysfs_emit(buf, "Get panel serial number: %s\n", serial);
+}
+
+static struct kobj_attribute oplus_dimlayer_bl_en_attr =
+	__ATTR(dimlayer_bl_en, 0664, oplus_dimlayer_bl_en_show,
+			oplus_dimlayer_bl_en_store);
+static struct kobj_attribute oplus_notify_fppress_attr =
+	__ATTR(notify_fppress, 0664, NULL, oplus_notify_fppress_store);
+static struct kobj_attribute oplus_hbm_mode_attr =
+	__ATTR(hbm_mode, 0664, oplus_hbm_mode_show, NULL);
+static struct kobj_attribute oplus_hbm_attr =
+	__ATTR(hbm, 0664, oplus_hbm_mode_show, oplus_hbm_store);
+static struct kobj_attribute oplus_dimlayer_hbm_attr =
+	__ATTR(dimlayer_hbm, 0664, oplus_dimlayer_bl_en_show,
+			oplus_dimlayer_bl_en_store);
+static struct kobj_attribute oplus_aod_light_mode_attr =
+	__ATTR(aod_light_mode_set, 0664, oplus_aod_light_mode_show,
+			oplus_aod_light_mode_store);
+static struct kobj_attribute oplus_max_brightness_attr =
+	__ATTR(max_brightness, 0444, oplus_max_brightness_show, NULL);
+static struct kobj_attribute oplus_power_status_attr =
+	__ATTR(power_status, 0444, oplus_power_status_show, NULL);
+static struct kobj_attribute oplus_panel_id_attr =
+	__ATTR(panel_id, 0444, oplus_panel_id_show, NULL);
+static struct kobj_attribute oplus_panel_serial_number_attr =
+	__ATTR(panel_serial_number, 0444, oplus_panel_serial_number_show, NULL);
+
+static struct attribute *oplus_display_attrs[] = {
+	&oplus_dimlayer_bl_en_attr.attr,
+	&oplus_notify_fppress_attr.attr,
+	&oplus_hbm_mode_attr.attr,
+	&oplus_hbm_attr.attr,
+	&oplus_dimlayer_hbm_attr.attr,
+	&oplus_aod_light_mode_attr.attr,
+	&oplus_max_brightness_attr.attr,
+	&oplus_power_status_attr.attr,
+	&oplus_panel_id_attr.attr,
+	&oplus_panel_serial_number_attr.attr,
+	NULL,
+};
+
+static const struct attribute_group oplus_display_attr_group = {
+	.attrs = oplus_display_attrs,
+};
+
+static void oplus_display_sysfs_init(struct samsung_display_driver_data *vdd)
+{
+	int ret;
+
+	if (oplus_display_kobj)
+		return;
+
+	oplus_display_kobj = kobject_create_and_add("oplus_display", kernel_kobj);
+	if (IS_ERR_OR_NULL(oplus_display_kobj)) {
+		LCD_ERR(vdd, "failed to create /sys/kernel/oplus_display\n");
+		return;
+	}
+
+	ret = sysfs_create_group(oplus_display_kobj, &oplus_display_attr_group);
+	if (ret) {
+		LCD_ERR(vdd, "failed to create oplus_display attrs (%d)\n", ret);
+		kobject_put(oplus_display_kobj);
+		oplus_display_kobj = NULL;
+		return;
+	}
+
+	LCD_INFO(vdd, "created /sys/kernel/oplus_display\n");
 }
 
 static ssize_t ss_fp_green_circle_store(struct device *dev,
@@ -4632,10 +4918,23 @@ static ssize_t ss_fp_green_circle_store(struct device *dev,
 	else
 		ss_send_cmd(vdd, TX_SELF_MASK_GREEN_CIRCLE_OFF);
 #endif
+	vdd->fp_green_circle = !!val;
 	LCD_INFO(vdd,"Finger Print Green Circle : %d\n", val);
 
 end:
 	return size;
+}
+
+static ssize_t ss_fp_green_circle_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	struct samsung_display_driver_data *vdd =
+		(struct samsung_display_driver_data *)dev_get_drvdata(dev);
+
+	if (IS_ERR_OR_NULL(vdd))
+		return sysfs_emit(buf, "0\n");
+
+	return sysfs_emit(buf, "%d\n", vdd->fp_green_circle);
 }
 
 static ssize_t ss_ub_con_det_show(struct device *dev,
@@ -5616,9 +5915,9 @@ static DEVICE_ATTR(partial_disp, S_IRUGO | S_IWUSR | S_IWGRP, NULL, ss_partial_d
 static DEVICE_ATTR(dia, S_IRUGO | S_IWUSR | S_IWGRP, NULL, ss_dia_store);
 
 /* SAMSUNG_FINGERPRINT */
-static DEVICE_ATTR(mask_brightness, S_IRUGO | S_IWUSR | S_IWGRP, NULL, ss_finger_hbm_store);
+static DEVICE_ATTR(mask_brightness, S_IRUGO | S_IWUSR | S_IWGRP, ss_finger_hbm_show, ss_finger_hbm_store);
 static DEVICE_ATTR(actual_mask_brightness, S_IRUGO | S_IWUSR | S_IWGRP, ss_finger_hbm_updated_show, NULL);
-static DEVICE_ATTR(fp_green_circle, S_IRUGO | S_IWUSR | S_IWGRP, NULL, ss_fp_green_circle_store);
+static DEVICE_ATTR(fp_green_circle, S_IRUGO | S_IWUSR | S_IWGRP, ss_fp_green_circle_show, ss_fp_green_circle_store);
 
 static DEVICE_ATTR(conn_det, S_IRUGO | S_IWUSR | S_IWGRP, ss_ub_con_det_show, ss_ub_con_det_store);
 static DEVICE_ATTR(vrr, S_IRUGO|S_IWUSR|S_IWGRP, vrr_show, NULL);
@@ -5792,6 +6091,9 @@ int ss_create_sysfs(struct samsung_display_driver_data *vdd)
 		sysfs_remove_group(&lcd_device->dev.kobj, &panel_sysfs_group);
 		return rc;
 	}
+
+	if (vdd->ndx == PRIMARY_DISPLAY_NDX)
+		oplus_display_sysfs_init(vdd);
 
 	display = GET_DSI_DISPLAY(vdd);
 	dev = &display->pdev->dev;

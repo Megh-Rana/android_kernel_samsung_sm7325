@@ -7928,12 +7928,16 @@ sde_crtc_fod_atomic_check(struct sde_crtc *sde_crtc,
 				cstate->dirty);
 
 	if (!cstate->fod_dim_layer) {
-		if (vdd->finger_mask && vdd->br_info.common_br.finger_mask_bl_level != 0) {
+		spin_lock(&vdd->finger_mask_lock);
+		vdd->finger_mask_sysfs_off = false;
+		if (vdd->finger_mask && vdd->br_info.common_br.finger_mask_bl_level != 0 &&
+				!vdd->finger_mask_sysfs) {
 			vdd->br_info.common_br.finger_mask_bl_level = 0;
 			vdd->finger_mask = 0;
 			vdd->finger_mask_updated = true;
 			SDE_DEBUG("[FINGER_MASK] disabled mask");
 		}
+		spin_unlock(&vdd->finger_mask_lock);
 		return;
 	}
 
@@ -7941,12 +7945,16 @@ sde_crtc_fod_atomic_check(struct sde_crtc *sde_crtc,
 		if (pstates[plane_idx].stage >= dim_layer_stage)
 			pstates[plane_idx].stage++;
 
-	if (!vdd->finger_mask && vdd->br_info.common_br.finger_mask_bl_level == 0) {
-		vdd->br_info.common_br.finger_mask_bl_level = 331;
+	spin_lock(&vdd->finger_mask_lock);
+	if (!vdd->finger_mask && vdd->br_info.common_br.finger_mask_bl_level == 0 &&
+			!vdd->finger_mask_sysfs_off) {
+		vdd->br_info.common_br.finger_mask_bl_level = SS_FOD_BL_FLOOR;
 		vdd->finger_mask = 1;
 		vdd->finger_mask_updated = true;
+		vdd->finger_mask_sysfs = false;
 		SDE_DEBUG("[FINGER_MASK] enabled mask");
 	}
+	spin_unlock(&vdd->finger_mask_lock);
 }
 #endif
 

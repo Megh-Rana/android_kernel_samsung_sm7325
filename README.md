@@ -54,7 +54,7 @@ Primary build outputs for the Galaxy A52s 5G:
 
 The Samsung bootloader takes the base DTB only with its symbols (`-@`) and matches the board DTBO by `qcom,board-id = <0x22 N>`, where `N` may not be higher than the phone's hardware revision.
 
-The flashable installer in [`anykernel/`](anykernel/) supports both the Xiaomi 12 Lite (`taoyao`) and the Galaxy M52 5G (`m52xq`, using [`anykernel/m52xq/anykernel.sh`](anykernel/m52xq/anykernel.sh) and [`scripts/package_m52xq.sh`](scripts/package_m52xq.sh)).
+Flashable zips for every device, the Xiaomi 12 Lite included, are built with [perf_neon-builder](https://github.com/isaiahscape/perf_neon-builder).
 
 ### Galaxy M52 5G on AOSP
 

@@ -11,3 +11,12 @@ config ANDROID_BINDER_IPC_RUST
 	  then the Rust implementation is used instead.
 
 	  To build this as a GKI module, choose m.
+
+config ANDROID_BINDER_IPC_RUST_DEFAULT
+	bool "Use Rust Binder implementation by default"
+	depends on ANDROID_BINDER_IPC_RUST
+	default n
+	help
+	  Use the Rust implementation of the Binder driver by default instead
+	  of requiring binder.impl=rust on the kernel command line. Passing
+	  binder.impl=c still selects the C implementation.

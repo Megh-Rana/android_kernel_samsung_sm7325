@@ -7,4 +7,5 @@ obj-$(CONFIG_INPUT_SEC_NOTIFIER) += sec_input_notifier.o
 obj-$(CONFIG_INPUT_SEC_INPUT) += sec_common_fn.o sec_cmd.o
 
 obj-$(CONFIG_TOUCHSCREEN_STM) += stm_ts.o
+CFLAGS_stm/stm_core.o += -I$(srctree)/techpack/display/msm/samsung
 stm_ts-y := stm/stm_i2c.o stm/stm_core.o stm/stm_fn.o stm/stm_fw.o stm/stm_dump.o stm/stm_cmd.o

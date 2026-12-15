@@ -45,7 +45,7 @@ config INPUT_SEC_NOTIFIER
 
 config TOUCHSCREEN_STM
 	tristate "STMicroelectronics FTS5 touchscreen (I2C)"
-	depends on I2C && INPUT_SEC_INPUT
+	depends on I2C && INPUT_SEC_INPUT && MSM_DRM && DISPLAY_SAMSUNG
 	help
 	  stm_ts: the STMicroelectronics FTS5CU56A touch controller of the
 	  Galaxy A52s 5G on I2C ("stm,stm_ts"), with firmware update, AOD,

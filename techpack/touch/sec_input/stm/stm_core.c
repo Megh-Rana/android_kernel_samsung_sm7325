@@ -11,6 +11,15 @@
 
 #include "stm_dev.h"
 #include "stm_reg.h"
+#include "ss_panel_notify.h"
+
+static bool panel_lpm_sync = true;
+module_param(panel_lpm_sync, bool, 0644);
+MODULE_PARM_DESC(panel_lpm_sync, "Sync TSP LPM state with Samsung panel LPM/ON transitions (default: true)");
+
+bool oplus_single_tap = true;
+module_param(oplus_single_tap, bool, 0644);
+MODULE_PARM_DESC(oplus_single_tap, "Report Sponge single-tap as ColorOS KEY_F4 + /proc/touchpanel/coordinate (default: true)");
 
 struct stm_ts_data *g_ts;
 
@@ -1689,14 +1698,29 @@ static void stm_ts_gesture_event(struct stm_ts_data *ts, u8 *event_buff)
 			sec_input_gesture_report(&ts->client->dev, SPONGE_EVENT_TYPE_AOD_DOUBLETAB, x, y);
 		} else if (p_gesture_status->gesture_id == STM_TS_SPONGE_EVENT_GESTURE_ID_DOUBLETAP_TO_WAKEUP) {
 			input_info(true, &ts->client->dev, "%s: AOT\n", __func__);
+			ts->oplus_gesture_type = OPLUS_GESTURE_DOUBLE_TAP;
+			ts->oplus_gesture_x = x;
+			ts->oplus_gesture_y = y;
 			input_report_key(ts->plat_data->input_dev, KEY_WAKEUP, 1);
 			input_sync(ts->plat_data->input_dev);
 			input_report_key(ts->plat_data->input_dev, KEY_WAKEUP, 0);
 			input_sync(ts->plat_data->input_dev);
 		}
-	} else if (p_gesture_status->stype  == STM_TS_SPONGE_EVENT_SINGLETAP) {
-		sec_input_gesture_report(&ts->client->dev, SPONGE_EVENT_TYPE_SINGLE_TAP, x, y);
-	} else if (p_gesture_status->stype  == STM_TS_SPONGE_EVENT_PRESS) {
+	} else if (p_gesture_status->stype == STM_TS_SPONGE_EVENT_SINGLETAP) {
+		if (oplus_single_tap) {
+			input_info(true, &ts->client->dev, "%s: SINGLE_TAP (%d, %d) -> KEY_F4\n",
+					__func__, x, y);
+			ts->oplus_gesture_type = OPLUS_GESTURE_SINGLE_TAP;
+			ts->oplus_gesture_x = x;
+			ts->oplus_gesture_y = y;
+			input_report_key(ts->plat_data->input_dev, KEY_F4, 1);
+			input_sync(ts->plat_data->input_dev);
+			input_report_key(ts->plat_data->input_dev, KEY_F4, 0);
+			input_sync(ts->plat_data->input_dev);
+		} else {
+			sec_input_gesture_report(&ts->client->dev, SPONGE_EVENT_TYPE_SINGLE_TAP, x, y);
+		}
+	} else if (p_gesture_status->stype == STM_TS_SPONGE_EVENT_PRESS) {
 		if (p_gesture_status->gesture_id == STM_TS_SPONGE_EVENT_GESTURE_ID_FOD_LONG ||
 			p_gesture_status->gesture_id == STM_TS_SPONGE_EVENT_GESTURE_ID_FOD_NORMAL) {
 			sec_input_gesture_report(&ts->client->dev, SPONGE_EVENT_TYPE_FOD_PRESS, x, y);
@@ -2196,6 +2220,7 @@ int stm_ts_input_open(struct input_dev *dev)
 	mutex_lock(&ts->modechange);
 
 	ts->plat_data->enabled = true;
+	ts->lpm_by_panel = false;
 	ts->plat_data->prox_power_off = 0;
 
 #if IS_ENABLED(CONFIG_INPUT_SEC_SECURE_TOUCH)
@@ -2401,6 +2426,94 @@ void stm_ts_input_close(struct input_dev *dev)
 	}
 	mutex_unlock(&ts->switching_mutex);
 	mutex_unlock(&ts->modechange);
+}
+
+static void stm_ts_panel_lpm_work(struct work_struct *work)
+{
+	struct stm_ts_data *ts = container_of(work, struct stm_ts_data, panel_lpm_work);
+	int state;
+
+	if (!panel_lpm_sync || !ts->probe_done || ts->plat_data->shutdown_called)
+		return;
+
+	state = atomic_read(&ts->panel_state_pending);
+
+	if (state == PANEL_LPM) {
+		bool need_disable;
+		u8 lp_mode;
+
+		mutex_lock(&ts->modechange);
+		lp_mode = ts->plat_data->lowpower_mode;
+		need_disable = ts->plat_data->enabled &&
+				(lp_mode || ts->plat_data->fod_lp_mode);
+		mutex_unlock(&ts->modechange);
+
+		if (need_disable) {
+			input_info(true, &ts->client->dev,
+					"%s: panel LPM -> enter TSP LPM (lp:0x%02x)\n",
+					__func__, lp_mode);
+			sec_input_disable_device(ts->plat_data->input_dev);
+			mutex_lock(&ts->modechange);
+			if (!ts->plat_data->enabled)
+				ts->lpm_by_panel = true;
+			mutex_unlock(&ts->modechange);
+		}
+	} else if (state == PANEL_ON) {
+		bool need_enable;
+
+		mutex_lock(&ts->modechange);
+		need_enable = ts->lpm_by_panel && !ts->plat_data->enabled;
+		ts->lpm_by_panel = false;
+		mutex_unlock(&ts->modechange);
+
+		if (need_enable) {
+			input_info(true, &ts->client->dev,
+					"%s: panel ON -> re-enable TSP\n", __func__);
+			sec_input_enable_device(ts->plat_data->input_dev);
+		}
+	} else if (state == PANEL_OFF) {
+		bool need_disable;
+		u8 lp_mode;
+
+		mutex_lock(&ts->modechange);
+		lp_mode = ts->plat_data->lowpower_mode;
+		need_disable = ts->plat_data->enabled &&
+				(lp_mode || ts->plat_data->fod_lp_mode);
+		if (!need_disable)
+			ts->lpm_by_panel = false;
+		mutex_unlock(&ts->modechange);
+
+		if (need_disable) {
+			input_info(true, &ts->client->dev,
+					"%s: panel OFF -> enter TSP LPM (lp:0x%02x)\n",
+					__func__, lp_mode);
+			sec_input_disable_device(ts->plat_data->input_dev);
+			mutex_lock(&ts->modechange);
+			ts->lpm_by_panel = !ts->plat_data->enabled;
+			mutex_unlock(&ts->modechange);
+		}
+	}
+}
+
+static int stm_ts_panel_notifier_cb(struct notifier_block *nb,
+		unsigned long event, void *data)
+{
+	struct stm_ts_data *ts = container_of(nb, struct stm_ts_data, panel_nb);
+	struct panel_state_data *state_data = data;
+
+	if (!panel_lpm_sync || !ts->probe_done || ts->plat_data->shutdown_called)
+		return NOTIFY_DONE;
+
+	if (event != PANEL_EVENT_STATE_CHANGED || !state_data)
+		return NOTIFY_DONE;
+
+	if (state_data->display_idx != 0)
+		return NOTIFY_DONE;
+
+	atomic_set(&ts->panel_state_pending, state_data->state);
+	schedule_work(&ts->panel_lpm_work);
+
+	return NOTIFY_OK;
 }
 
 int stm_ts_stop_device(void *data)
@@ -2660,6 +2773,9 @@ static int stm_ts_init(struct stm_ts_data *ts)
 	INIT_DELAYED_WORK(&ts->work_print_info, stm_ts_print_info_work);
 	INIT_DELAYED_WORK(&ts->work_read_functions, stm_ts_get_touch_function);
 	INIT_DELAYED_WORK(&ts->switching_work, stm_switching_work);
+	INIT_WORK(&ts->panel_lpm_work, stm_ts_panel_lpm_work);
+	atomic_set(&ts->panel_state_pending, MAX_PANEL_STATE);
+	ts->lpm_by_panel = false;
 
 #if IS_ENABLED(CONFIG_INPUT_SEC_NOTIFIER)
 	INIT_DELAYED_WORK(&ts->plat_data->interrupt_notify_work, stm_ts_interrupt_notify);
@@ -2750,6 +2866,11 @@ void stm_ts_release(struct stm_ts_data *ts)
 	if (ts->hall_ic_nb.notifier_call)
 		hall_notifier_unregister(&ts->hall_ic_nb);
 #endif
+	if (ts->panel_nb.notifier_call) {
+		ss_panel_notifier_unregister(&ts->panel_nb);
+		ts->panel_nb.notifier_call = NULL;
+	}
+	cancel_work_sync(&ts->panel_lpm_work);
 
 	cancel_delayed_work_sync(&ts->work_read_info);
 	cancel_delayed_work_sync(&ts->work_print_info);
@@ -2839,6 +2960,11 @@ int stm_ts_probe(struct stm_ts_data *ts)
 	vbus_notifier_register(&ts->vbus_nb, stm_ts_vbus_notification,
 						VBUS_NOTIFY_DEV_CHARGER);
 #endif
+	ts->panel_nb.notifier_call = stm_ts_panel_notifier_cb;
+	if (ss_panel_notifier_register(&ts->panel_nb) < 0) {
+		input_err(true, &ts->client->dev, "%s: failed to register panel notifier\n", __func__);
+		ts->panel_nb.notifier_call = NULL;
+	}
 
 	input_err(true, &ts->client->dev, "%s: done\n", __func__);
 #ifdef ENABLE_RAWDATA_SERVICE

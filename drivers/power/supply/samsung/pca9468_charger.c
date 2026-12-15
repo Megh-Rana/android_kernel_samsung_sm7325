@@ -5008,6 +5008,7 @@ static int pca9468_charger_probe(struct i2c_client *client)
 		return ret;
 
 #if IS_ENABLED(CONFIG_BATTERY_SAMSUNG)
+	sec_chg_set_dev_init(SC_DEV_DIR_CHG);
 	pr_info("%s: PCA9468 Charger Driver Loaded\n", __func__);
 #endif
 	pr_info("%s: =========END=========\n", __func__);

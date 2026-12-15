@@ -2994,6 +2994,8 @@ static int sm5714_fuelgauge_probe(struct platform_device *pdev)
 			"%s : Failed to create_attrs\n", __func__);
 	}
 
+	sec_chg_set_dev_init(SC_DEV_FG);
+
 	pr_info("%s: SM5714 Fuelgauge Driver[%s] Loaded\n", __func__, SM5714_FUELGAUGE_VERSION);
 	return 0;
 

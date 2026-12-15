@@ -1398,6 +1398,8 @@ static int sm5714_charger_probe(struct platform_device *pdev)
 		goto err_reg_irq;
 	}
 
+	sec_chg_set_dev_init(SC_DEV_MAIN_CHG);
+
 	dev_info(&pdev->dev, "%s: probe done[%s].\n", __func__, SM5714_CHARGER_VERSION);
 
 	return 0;

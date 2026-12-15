@@ -175,8 +175,16 @@ int lsm6dso_accel_factory_init(void);
 void lsm6dso_accel_factory_exit(void);
 int lsm6dso_gyro_factory_init(void);
 void lsm6dso_gyro_factory_exit(void);
+int lsm6dsl_accel_factory_init(void);
+void lsm6dsl_accel_factory_exit(void);
+int lsm6dsl_gyro_factory_init(void);
+void lsm6dsl_gyro_factory_exit(void);
 int stk33617_light_factory_init(void);
 void stk33617_light_factory_exit(void);
+int stk3a9x_light_factory_init(void);
+void stk3a9x_light_factory_exit(void);
+int stk3a9x_prox_factory_init(void);
+void stk3a9x_prox_factory_exit(void);
 int ak09918_factory_init(void);
 void ak09918_factory_exit(void);
 int flip_cover_detector_factory_init(void);
@@ -205,7 +213,6 @@ void prox_send_cal_data(struct adsp_data *data, bool fac_cal);
 void prox_factory_init_work(void);
 #endif
 #ifdef CONFIG_SUPPORT_PROX_CALIBRATION
-void prox_cal_init_work(struct adsp_data *data);
 void prox_cal_read_work_func(struct work_struct *work);
 #endif
 int get_light_sidx(struct adsp_data *data);

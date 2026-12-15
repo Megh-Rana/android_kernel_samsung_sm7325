@@ -40,4 +40,67 @@ config FLIP_COVER_DETECTOR_FACTORY
 	  The flip_cover_detector_sensor factory device, which reports the
 	  cover state the ADSP detects with the magnetometer.
 
+config LSM6DSL_FACTORY
+	bool "STMicroelectronics LSM6DSL accelerometer and gyroscope"
+	depends on !LSM6DSO_FACTORY
+	depends on !SEC_VIB_NOTIFIER || SEC_VIBRATOR=y || ADSP_FACTORY=m
+	help
+	  The accelerometer_sensor and gyro_sensor factory devices of the
+	  LSM6DSL, with the accelerometer calibration in
+	  /efs/FactoryApp/accel_factory_cal.
+
+config STK3A9X_FACTORY
+	bool "Sensortek STK3A9X light and proximity sensor"
+	depends on !STK31610_FACTORY
+	help
+	  The light_sensor and proximity_sensor factory devices of the
+	  STK33910/STK33911 under-panel sensor.
+
+config SUPPORT_LIGHT_CALIBRATION
+	bool "ADSP light sensor calibration support"
+	depends on STK3A9X_FACTORY
+	help
+	  Enables factory light calibration sysfs and ADSP calibration loading
+	  for /efs/FactoryApp/light_factory_cal_v4.
+
+config SUPPORT_PROX_CALIBRATION
+	bool "ADSP proximity sensor calibration support"
+	depends on STK3A9X_FACTORY
+	help
+	  Enables factory proximity calibration sysfs and ADSP calibration
+	  loading for /efs/FactoryApp/prox_factory_cal.
+
+config SUPPORT_PROX_AUTO_CAL
+	bool "ADSP proximity sensor auto calibration thresholds"
+	depends on STK3A9X_FACTORY
+	help
+	  Enables thresh_detect_high and thresh_detect_low sysfs nodes.
+
+config SUPPORT_BHL_COMPENSATION_FOR_LIGHT_SENSOR
+	bool "ADSP light sensor BHL compensation"
+	depends on STK3A9X_FACTORY
+	help
+	  Enables OPTION_TYPE_LCD_ONOFF forwarding in ssc_core and light
+	  sensor ADSP initialization paths.
+
+config SUPPORT_LIGHT_LCD_VERSION_DUALIZAION
+	bool "ADSP light sensor LCD panel dualization"
+	depends on STK3A9X_FACTORY && SUPPORT_LIGHT_CALIBRATION
+	help
+	  Reads /sys/class/lcd/panel/lcd_type and sends LCD panel version to
+	  the ADSP light sensor driver.
+
+config SUPPORT_UNDER_PANEL_WITH_LIGHT_SENSOR
+	bool "Under-panel light sensor geometry sysfs"
+	depends on STK3A9X_FACTORY
+	help
+	  Enables the light_circle sysfs attribute describing the under-panel
+	  light sensor aperture coordinates.
+
+config SUPPORT_BRIGHT_SYSFS_COMPENSATION_LUX
+	bool "ADSP light sensor brightness sysfs compensation"
+	depends on STK3A9X_FACTORY
+	help
+	  Exposes brightness compensation sysfs on the light sensor device.
+
 endif

@@ -295,7 +295,7 @@ static int process_received_msg(struct sk_buff *skb, struct nlmsghdr *nlh)
 	}
 
 	if (sensor_type == MSG_FACTORY_INIT_CMD) {
-#if IS_ENABLED(CONFIG_LSM6DSO_FACTORY)
+#if IS_ENABLED(CONFIG_LSM6DSO_FACTORY) || IS_ENABLED(CONFIG_LSM6DSL_FACTORY)
 		accel_factory_init_work();
 #endif
 #ifdef CONFIG_SUPPORT_PROX_CALIBRATION
@@ -362,8 +362,16 @@ static const struct adsp_factory_sub adsp_factory_subs[] = {
 	{ lsm6dso_accel_factory_init, lsm6dso_accel_factory_exit },
 	{ lsm6dso_gyro_factory_init, lsm6dso_gyro_factory_exit },
 #endif
+#if IS_ENABLED(CONFIG_LSM6DSL_FACTORY)
+	{ lsm6dsl_accel_factory_init, lsm6dsl_accel_factory_exit },
+	{ lsm6dsl_gyro_factory_init, lsm6dsl_gyro_factory_exit },
+#endif
 #if IS_ENABLED(CONFIG_STK31610_FACTORY)
 	{ stk33617_light_factory_init, stk33617_light_factory_exit },
+#endif
+#if IS_ENABLED(CONFIG_STK3A9X_FACTORY)
+	{ stk3a9x_light_factory_init, stk3a9x_light_factory_exit },
+	{ stk3a9x_prox_factory_init, stk3a9x_prox_factory_exit },
 #endif
 #if IS_ENABLED(CONFIG_AK09918_FACTORY)
 	{ ak09918_factory_init, ak09918_factory_exit },
@@ -425,10 +433,6 @@ static int __init factory_adsp_init(void)
 #ifdef CONFIG_SUPPORT_LIGHT_CALIBRATION
 	INIT_DELAYED_WORK(&data->light_cal_work, light_cal_read_work_func);
 #endif
-#ifdef CONFIG_SUPPORT_FIFO_DEBUG_FOR_LIGHT_SENSOR
-	INIT_DELAYED_WORK(&data->light_fifo_debug_work,
-		light_fifo_debug_work_func);
-#endif
 #ifdef CONFIG_LPS22HH_FACTORY
 	INIT_DELAYED_WORK(&data->pressure_cal_work, pressure_cal_work_func);
 #endif
@@ -452,6 +456,9 @@ static void __exit factory_adsp_exit(void)
 {
 	int i;
 
+#ifdef CONFIG_SUPPORT_LIGHT_CALIBRATION
+	cancel_delayed_work_sync(&data->light_cal_work);
+#endif
 	for (i = ARRAY_SIZE(adsp_factory_subs) - 1; i >= 0; i--)
 		adsp_factory_subs[i].exit();
 
@@ -462,12 +469,6 @@ static void __exit factory_adsp_exit(void)
 	mutex_destroy(&data->light_factory_mutex);
 	mutex_destroy(&data->flip_cover_factory_mutex);
 	mutex_destroy(&data->remove_sysfs_mutex);
-#ifdef CONFIG_SUPPORT_LIGHT_CALIBRATION
-	cancel_delayed_work_sync(&data->light_cal_work);
-#endif
-#ifdef CONFIG_SUPPORT_FIFO_DEBUG_FOR_LIGHT_SENSOR
-	cancel_delayed_work_sync(&data->light_fifo_debug_work);
-#endif
 
 	factory_adsp_free();
 	pr_info("[FACTORY] %s\n", __func__);

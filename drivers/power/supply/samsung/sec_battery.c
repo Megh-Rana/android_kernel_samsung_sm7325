@@ -3231,7 +3231,7 @@ void sec_bat_get_battery_info(struct sec_battery_info *battery)
 		battery->dchg_temp
 	);
 #endif
-	pr_info("%s", str);
+	pr_debug("%s", str);
 
 #if IS_ENABLED(CONFIG_SEC_DEBUG_EXTRA_INFO) && !defined(CONFIG_ARCH_MTK_PROJECT)
 	if (!strcmp(battery->pdata->chip_vendor, "LSI"))
@@ -3282,7 +3282,7 @@ static unsigned int sec_bat_get_polling_time(
 		if (!battery->wc_enable ||
 			(battery->d2d_auth == D2D_AUTH_SRC)) {
 			battery->polling_time = battery->pdata->polling_time[SEC_BATTERY_POLLING_TIME_CHARGING];
-			pr_info("%s: wc_enable is false, or hp d2d, polling time is 30sec\n", __func__);
+			pr_debug("%s: wc_enable is false, or hp d2d, polling time is 30sec\n", __func__);
 		}
 
 		battery->polling_short = false;
@@ -3376,7 +3376,7 @@ static int sec_bat_set_polling(struct sec_battery_info *battery)
 		(battery->charging_mode ==
 		SEC_BATTERY_CHARGING_NONE) ? "No" : "Yes",
 		battery->polling_short ? "Yes" : "No");
-	dev_info(battery->dev, "%s: Polling time %d/%d sec.\n", __func__,
+	dev_dbg(battery->dev, "%s: Polling time %d/%d sec.\n", __func__,
 		battery->polling_short ?
 		(polling_time_temp * battery->polling_count) :
 		polling_time_temp, battery->polling_time);
@@ -4180,7 +4180,7 @@ static void sb_monitor_internal(struct sec_battery_info *battery)
 
 static void sb_monitor_print(struct sec_battery_info *battery, const char *funcname)
 {
-	pr_info("%s: Status(%s), mode(%s), Health(%s), Cable(%s, %s, %d, %d), rp(%d), HV(%s), flash(%d) mst(%d)\n",
+	pr_debug("%s: Status(%s), mode(%s), Health(%s), Cable(%s, %s, %d, %d), rp(%d), HV(%s), flash(%d) mst(%d)\n",
 		funcname,
 		sb_get_bst_str(battery->status),
 		sb_get_cm_str(battery->charging_mode),
@@ -4194,7 +4194,7 @@ static void sb_monitor_print(struct sec_battery_info *battery, const char *funcn
 		battery->flash_state,
 		battery->mst_en);
 
-	pr_info("%s: lcd(%d), slate(%d), store(%d), siop_level(%d), sleep_mode(%d)"
+	pr_debug("%s: lcd(%d), slate(%d), store(%d), siop_level(%d), sleep_mode(%d)"
 #if defined(CONFIG_BATTERY_AGE_FORECAST_DETACHABLE)
 		", Cycle(%dw)"
 #else
@@ -4762,7 +4762,7 @@ static void cw_nocharge_type(struct sec_battery_info *battery)
 		int voter_status = SEC_BAT_CHG_MODE_CHARGING;
 		if (get_sec_voter_status(battery->chgen_vote, VOTER_SMART_SLATE, &voter_status) < 0)
 			pr_err("%s: INVALID VOTER ID\n", __func__);
-		pr_info("%s: voter_status: %d\n", __func__, voter_status); // debug
+		pr_debug("%s: voter_status: %d\n", __func__, voter_status); // debug
 		if (voter_status == SEC_BAT_CHG_MODE_BUCK_OFF) {
 			sec_bat_set_current_event(battery, 0, SEC_BAT_CURRENT_EVENT_SLATE);
 			sec_bat_set_mfc_on(battery, WPC_EN_SLATE);
